@@ -1,5 +1,90 @@
-*.exe
+# Build artifacts
 *.o
+*.obj
 *.out
 *.a
+*.lib
 *.dll
+*.so
+*.dylib
+*.exe
+*.app
+
+# Build directories
+build/
+build-*/
+
+# MinGW / GCC
+*.d
+*.gch
+*.pch
+
+# FLTK generated
+*.fl
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.cproject
+.settings/
+*.suo
+*.user
+*.ncb
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.VC.opendb
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.lnk
+
+# Dependencies
+deps/
+third_party/
+extern/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+
+# Logs
+logs/
+*.log
+
+# Settings / Config (user-generated)
+settings/sentinel.cfg
+quarantine/
+data/malware_hashes.db
+
+# Temp files
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
+
+# Compiled binaries (keep only source)
+SentinelXP.exe
+SentinelXP_xp.exe
+SentinelXP_xp64.exe
+SentinelXP_test.exe
+SentinelXP_posix.exe
+SentinelXP_xp_patched.exe
+SentinelXP_xp_test.exe
+
+# Packaging
+*.zip
+*.tar.gz
+*.tar.bz2
+*.rar
+*.7z

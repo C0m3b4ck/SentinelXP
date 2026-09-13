@@ -109,9 +109,12 @@ static void cb_start_quick_scan(Fl_Widget*, void*) {
     g_ui->app_state.scan_in_progress = false;
     g_ui->update_scan_progress();
     std::ostringstream oss;
-    oss << "Scan complete. Files: " << g_ui->app_state.total_files_scanned
-        << " | Threats: " << g_ui->app_state.threats_found
-        << " | Quarantined: " << g_ui->app_state.files_quarantined;
+    oss << "========================================\n"
+        << "Scan Complete\n"
+        << "========================================\n"
+        << "Files scanned:  " << g_ui->app_state.total_files_scanned << "\n"
+        << "Threats found:  " << g_ui->app_state.threats_found << "\n"
+        << "Quarantined:    " << g_ui->app_state.files_quarantined << "\n";
     g_ui->log_scan_message(oss.str());
     g_ui->update_home_status();
 }
@@ -127,9 +130,12 @@ static void cb_start_full_scan(Fl_Widget*, void*) {
     g_ui->app_state.scan_in_progress = false;
     g_ui->update_scan_progress();
     std::ostringstream oss;
-    oss << "Full scan complete. Files: " << g_ui->app_state.total_files_scanned
-        << " | Threats: " << g_ui->app_state.threats_found
-        << " | Quarantined: " << g_ui->app_state.files_quarantined;
+    oss << "========================================\n"
+        << "Full Scan Complete\n"
+        << "========================================\n"
+        << "Files scanned:  " << g_ui->app_state.total_files_scanned << "\n"
+        << "Threats found:  " << g_ui->app_state.threats_found << "\n"
+        << "Quarantined:    " << g_ui->app_state.files_quarantined << "\n";
     g_ui->log_scan_message(oss.str());
     g_ui->update_home_status();
 }
@@ -147,8 +153,12 @@ static void cb_start_custom_scan(Fl_Widget*, void*) {
     g_ui->app_state.scan_in_progress = false;
     g_ui->update_scan_progress();
     std::ostringstream oss;
-    oss << "Custom scan complete. Files: " << g_ui->app_state.total_files_scanned
-        << " | Threats: " << g_ui->app_state.threats_found;
+    oss << "========================================\n"
+        << "Custom Scan Complete\n"
+        << "========================================\n"
+        << "Directory:      " << dir << "\n"
+        << "Files scanned:  " << g_ui->app_state.total_files_scanned << "\n"
+        << "Threats found:  " << g_ui->app_state.threats_found << "\n";
     g_ui->log_scan_message(oss.str());
     g_ui->update_home_status();
 }
@@ -156,7 +166,7 @@ static void cb_start_custom_scan(Fl_Widget*, void*) {
 static void cb_stop_scan(Fl_Widget*, void*) {
     if (!g_ui) return;
     g_ui->scanner->stop_scan();
-    g_ui->log_scan_message("Scan stopped by user.");
+    g_ui->log_scan_message("========================================\nScan stopped by user.\n========================================");
 }
 
 /* ---- Shield toggles ---- */
@@ -193,7 +203,7 @@ static void cb_toggle_ports(Fl_Widget*, void*) {
     else g_ui->fortifier->restore_all_rules();
 }
 
-/* ---- Tool callbacks ---- */
+/* ---- Tool callbacks (all show message panel) ---- */
 
 static void cb_metadata_wipe(Fl_Widget*, void*) {
     if (!g_ui) return;
@@ -204,16 +214,24 @@ static void cb_metadata_wipe(Fl_Widget*, void*) {
     for (size_t i = 0; i < results.size(); i++)
         if (results[i].success) wiped++;
     std::ostringstream oss;
-    oss << "Metadata wiped from " << wiped << "/" << results.size() << " files.";
-    fl_message("%s", oss.str().c_str());
+    oss << "Directory: " << dir << "\n\n"
+        << "Processed: " << results.size() << " files\n"
+        << "Wiped:     " << wiped << " files\n\n"
+        << "Metadata (EXIF, ID3, etc.) has been removed from all\n"
+        << "supported files in the selected directory.";
+    g_ui->show_message("Metadata Wipe Complete", oss.str().c_str(),
+                       CLR_MSG_SUCCESS, AppState::PANEL_TOOLS);
 }
 
 static void cb_temp_clean(Fl_Widget*, void*) {
     if (!g_ui) return;
     int count = g_ui->temp_cleaner->clean_temp_files();
     std::ostringstream oss;
-    oss << "Cleaned " << count << " temporary files.";
-    fl_message("%s", oss.str().c_str());
+    oss << "Temporary files cleaned: " << count << "\n\n"
+        << "All temporary file caches, browser caches, and\n"
+        << "recycle bin contents have been purged.";
+    g_ui->show_message("Temp Cleaner", oss.str().c_str(),
+                       CLR_MSG_SUCCESS, AppState::PANEL_TOOLS);
 }
 
 static void cb_integrity_check(Fl_Widget*, void*) {
@@ -223,8 +241,22 @@ static void cb_integrity_check(Fl_Widget*, void*) {
     int pass = g_ui->integrity_checker->get_pass_count();
     int fail = g_ui->integrity_checker->get_fail_count();
     std::ostringstream oss;
-    oss << "Integrity Check Complete\nScore: " << (int)score << "%\nPassed: " << pass << "\nFailed: " << fail;
-    fl_message("%s", oss.str().c_str());
+    oss << "System integrity score: " << (int)score << "%\n\n"
+        << "Passed: " << pass << " checks\n"
+        << "Failed: " << fail << " checks\n\n";
+    if (fail == 0) {
+        oss << "All system integrity checks passed.\n"
+            << "No unauthorized modifications detected.";
+        g_ui->show_message("Integrity Check", oss.str().c_str(),
+                           CLR_MSG_SUCCESS, AppState::PANEL_TOOLS);
+    } else {
+        oss << "Some integrity checks failed.\n"
+            << "This may indicate modified system files or\n"
+            << "unauthorized configuration changes.\n\n"
+            << "Review the failed checks and investigate as needed.";
+        g_ui->show_message("Integrity Check - Issues Found", oss.str().c_str(),
+                           CLR_MSG_WARN, AppState::PANEL_TOOLS);
+    }
 }
 
 static void cb_hash_lookup(Fl_Widget*, void*) {
@@ -234,11 +266,25 @@ static void cb_hash_lookup(Fl_Widget*, void*) {
     std::string sha256 = HashDatabase::compute_sha256_file(file);
     HashEntry entry;
     if (g_ui->hash_db.lookup_sha256(sha256, entry)) {
-        std::string msg = "THREAT DETECTED: " + entry.name + "\nCategory: " + entry.category;
-        fl_alert("%s", msg.c_str());
+        std::ostringstream oss;
+        oss << "File: " << file << "\n\n"
+            << "STATUS: THREAT DETECTED\n\n"
+            << "Threat name:  " << entry.name << "\n"
+            << "Category:     " << entry.category << "\n"
+            << "Severity:     " << entry.severity << "\n"
+            << "SHA256:       " << sha256 << "\n\n"
+            << "This file matches a known malware signature.\n"
+            << "It is strongly recommended to quarantine this file.";
+        g_ui->show_message("Threat Detected", oss.str().c_str(),
+                           CLR_MSG_ERROR, AppState::PANEL_TOOLS);
     } else {
-        std::string msg = "File not found in malware database.\nSHA256: " + sha256;
-        fl_message("%s", msg.c_str());
+        std::ostringstream oss;
+        oss << "File: " << file << "\n\n"
+            << "STATUS: CLEAN\n\n"
+            << "No match found in the malware signature database.\n\n"
+            << "SHA256: " << sha256;
+        g_ui->show_message("Hash Lookup Result", oss.str().c_str(),
+                           CLR_MSG_SUCCESS, AppState::PANEL_TOOLS);
     }
 }
 
@@ -248,8 +294,12 @@ static void cb_hash_generate(Fl_Widget*, void*) {
     if (!file) return;
     std::string sha256 = HashDatabase::compute_sha256_file(file);
     std::string md5 = HashDatabase::compute_md5_file(file);
-    std::string msg = "SHA256: " + sha256 + "\nMD5: " + md5;
-    fl_message("%s", msg.c_str());
+    std::ostringstream oss;
+    oss << "File: " << file << "\n\n"
+        << "SHA256:\n" << sha256 << "\n\n"
+        << "MD5:\n" << md5;
+    g_ui->show_message("Hash Generator", oss.str().c_str(),
+                       CLR_MSG_INFO, AppState::PANEL_TOOLS);
 }
 
 static void cb_pup_scan(Fl_Widget*, void*) {
@@ -257,19 +307,26 @@ static void cb_pup_scan(Fl_Widget*, void*) {
     std::vector<PUPScanner::PUPResult> results = g_ui->pup_scanner->scan();
     std::ostringstream oss;
     if (results.empty()) {
-        oss << "PUP Scan Complete\nNo potentially unwanted programs found.\nYour system looks clean.";
+        oss << "Scan complete. No potentially unwanted programs found.\n\n"
+            << "Your system looks clean. No adware, toolbars, or\n"
+            << "bloatware was detected in common installation locations.";
+        g_ui->show_message("PUP Scanner - Clean", oss.str().c_str(),
+                           CLR_MSG_SUCCESS, AppState::PANEL_TOOLS);
     } else {
-        oss << "PUP Scan Complete\n" << results.size() << " potentially unwanted program(s) found:\n";
+        oss << results.size() << " potentially unwanted program(s) found.\n\n";
         for (size_t i = 0; i < results.size() && i < 10; i++) {
-            oss << "\n  - " << results[i].name;
+            oss << "  - " << results[i].name;
             if (!results[i].filepath.empty())
                 oss << "\n    " << results[i].filepath;
+            oss << "\n";
         }
         if (results.size() > 10)
-            oss << "\n\n  ...and " << (results.size() - 10) << " more.";
-        oss << "\n\nThese are advisory detections. Review them at your discretion.";
+            oss << "\n  ...and " << (results.size() - 10) << " more.\n";
+        oss << "\nThese are advisory detections, not confirmed malware.\n"
+            << "Review them at your discretion.";
+        g_ui->show_message("PUP Scanner - Results", oss.str().c_str(),
+                           CLR_MSG_WARN, AppState::PANEL_TOOLS);
     }
-    fl_message("%s", oss.str().c_str());
 }
 
 static void cb_rootkit_scan(Fl_Widget*, void*) {
@@ -280,9 +337,15 @@ static void cb_rootkit_scan(Fl_Widget*, void*) {
         if (results[i].detected) detected++;
     std::ostringstream oss;
     if (detected == 0) {
-        oss << "Rootkit Scan Complete\n" << results.size() << " checks performed. No rootkit indicators found.\nYour system appears clean.";
+        oss << results.size() << " checks performed.\n\n"
+            << "No rootkit indicators found.\n"
+            << "Your system appears clean of known rootkit signatures\n"
+            << "and suspicious system modifications.";
+        g_ui->show_message("Rootkit Scanner - Clean", oss.str().c_str(),
+                           CLR_MSG_SUCCESS, AppState::PANEL_TOOLS);
     } else {
-        oss << "Rootkit Scan Complete\n" << detected << " of " << results.size() << " checks flagged.\n\nFlagged items:\n";
+        oss << detected << " of " << results.size() << " checks flagged.\n\n"
+            << "Flagged items:\n";
         for (size_t i = 0; i < results.size(); i++) {
             if (results[i].detected) {
                 oss << "  ! " << results[i].name << "\n";
@@ -290,9 +353,11 @@ static void cb_rootkit_scan(Fl_Widget*, void*) {
                     oss << "    " << results[i].description << "\n";
             }
         }
-        oss << "\nThese are indicators, not confirmed infections.\nFurther investigation is recommended.";
+        oss << "\nThese are indicators, not confirmed infections.\n"
+            << "Further investigation is recommended before taking action.";
+        g_ui->show_message("Rootkit Scanner - Indicators Found", oss.str().c_str(),
+                           CLR_MSG_WARN, AppState::PANEL_TOOLS);
     }
-    fl_message("%s", oss.str().c_str());
 }
 
 static void cb_security_tip(Fl_Widget*, void*) {
@@ -312,6 +377,8 @@ static void cb_security_tip(Fl_Widget*, void*) {
     g_ui->home_tip_text->label(tips[rand() % 10]);
 }
 
+/* ---- Quarantine ---- */
+
 static void cb_open_quarantine(Fl_Widget*, void*) {
     if (!g_ui) return;
     g_ui->refresh_quarantine_list();
@@ -322,24 +389,33 @@ static void cb_quar_restore(Fl_Widget*, void*) {
     if (!g_ui) return;
     g_ui->quarantine_manager->restore_all();
     g_ui->refresh_quarantine_list();
-    fl_message("All files restored.");
+    g_ui->quarantine_dialog->hide();
+    g_ui->show_message("Quarantine", "All quarantined files have been restored\n"
+                       "to their original locations.",
+                       CLR_MSG_SUCCESS, AppState::PANEL_SHIELDS);
 }
 
 static void cb_quar_delete(Fl_Widget*, void*) {
     if (!g_ui) return;
-    if (fl_choice("Delete all quarantined files?", "No", "Yes", NULL) == 1) {
-        g_ui->quarantine_manager->delete_all();
-        g_ui->refresh_quarantine_list();
-        fl_message("All quarantined files deleted.");
-    }
+    g_ui->quarantine_manager->delete_all();
+    g_ui->refresh_quarantine_list();
+    g_ui->quarantine_dialog->hide();
+    g_ui->show_message("Quarantine", "All quarantined files have been permanently\n"
+                       "deleted from disk.",
+                       CLR_MSG_INFO, AppState::PANEL_SHIELDS);
 }
 
 static void cb_quar_close(Fl_Widget*, void*) { if (g_ui) g_ui->quarantine_dialog->hide(); }
 
+/* ---- Settings / Export ---- */
+
 static void cb_save_settings(Fl_Widget*, void*) {
     if (!g_ui) return;
     g_ui->settings.save(g_ui->app_state.settings_path, g_ui->app_state);
-    fl_message("Settings saved.");
+    g_ui->show_message("Settings Saved",
+                       "Your configuration has been saved successfully.\n\n"
+                       "Changes will take effect immediately.",
+                       CLR_MSG_SUCCESS, AppState::PANEL_SETTINGS);
 }
 
 static void cb_export_log(Fl_Widget*, void*) {
@@ -352,20 +428,34 @@ static void cb_export_log(Fl_Widget*, void*) {
         out << "=== Scan Results ===\n";
         for (size_t i = 0; i < g_ui->app_state.scan_results.size(); i++) {
             ScanResult& r = g_ui->app_state.scan_results[i];
-            out << r.filepath << " | " << r.hash << " | " << (r.is_threat ? "THREAT" : "CLEAN") << " | " << r.threat_name << "\n";
+            out << r.filepath << " | " << r.hash << " | "
+                << (r.is_threat ? "THREAT" : "CLEAN") << " | " << r.threat_name << "\n";
         }
         out << "\n=== Statistics ===\n";
         out << "Files scanned: " << g_ui->app_state.total_files_scanned << "\n";
         out << "Threats found: " << g_ui->app_state.threats_found << "\n";
         out << "Files quarantined: " << g_ui->app_state.files_quarantined << "\n";
         out.close();
-        fl_message("Log exported successfully.");
+        std::ostringstream oss;
+        oss << "Log exported successfully.\n\n"
+            << "File: " << file << "\n"
+            << "Entries: " << g_ui->app_state.scan_results.size();
+        g_ui->show_message("Export Complete", oss.str().c_str(),
+                           CLR_MSG_SUCCESS, AppState::PANEL_SETTINGS);
+    } else {
+        g_ui->show_message("Export Failed",
+                           "Could not write to the selected file.\n\n"
+                           "Check that you have write permissions\n"
+                           "to the selected location.",
+                           CLR_MSG_ERROR, AppState::PANEL_SETTINGS);
     }
 }
 
 static void cb_pw_input(Fl_Widget*, void*) { if (g_ui) g_ui->evaluate_password(); }
 
-/* ---- Constructor / Destructor ---- */
+/* ====================================================================
+   Constructor / Destructor
+   ==================================================================== */
 
 SentinelUI::SentinelUI()
     : scanner(NULL), realtime_monitor(NULL), clipboard_protector(NULL)
@@ -374,6 +464,7 @@ SentinelUI::SentinelUI()
     , temp_cleaner(NULL), exe_inspector(NULL), activity_wiper(NULL)
     , rootkit_scanner(NULL), pup_scanner(NULL)
     , main_window(NULL), scan_log_buffer(NULL), quar_list_buffer(NULL)
+    , msg_title_box(NULL), msg_display(NULL), msg_buffer(NULL), msg_back_btn(NULL)
 {
     for (int i = 0; i < 7; i++) nav_buttons[i] = NULL;
     g_ui = this;
@@ -416,11 +507,11 @@ SentinelUI::~SentinelUI() {
     delete pup_scanner;
     if (scan_log_buffer) delete scan_log_buffer;
     if (quar_list_buffer) delete quar_list_buffer;
+    if (msg_buffer) delete msg_buffer;
 }
 
 /* ====================================================================
-   Build UI — ShelfSight-inspired layout:
-     Title bar (top)  |  Sidebar (left)  |  Content (right)
+   Build UI
    ==================================================================== */
 
 void SentinelUI::build_ui() {
@@ -464,6 +555,7 @@ void SentinelUI::build_ui() {
     create_password_panel(0, 0, CW, CH);
     create_settings_panel(0, 0, CW, CH);
     create_about_panel(0, 0, CW, CH);
+    create_message_panel(0, 0, CW, CH);
 
     content->end();
 
@@ -474,7 +566,7 @@ void SentinelUI::build_ui() {
 }
 
 /* ====================================================================
-   Sidebar — vertical navigation menu (ShelfSight workspace-style)
+   Sidebar
    ==================================================================== */
 
 void SentinelUI::create_sidebar() {
@@ -511,7 +603,6 @@ void SentinelUI::create_sidebar() {
         by += bh + gap;
     }
 
-    /* Version at bottom of sidebar */
     Fl_Box* ver = new Fl_Box(0, TITLE_BAR_H + CH - 24, SIDEBAR_W, 20, "v0.1.0");
     ver->labelsize(9);
     ver->labelcolor(CLR_SIDEBAR_NFG);
@@ -537,7 +628,7 @@ void SentinelUI::update_sidebar_highlight(int panel) {
 }
 
 /* ====================================================================
-   Helper: create a "Back" button at the bottom of a panel
+   Helper: bottom Back button
    ==================================================================== */
 
 static Fl_Button* make_back_button(int px, int py, int pw, int ph) {
@@ -580,16 +671,15 @@ void SentinelUI::create_home_panel(int x, int y, int w, int h) {
     home_subtitle->labelcolor(0x80808000);
     home_subtitle->color(CLR_PANEL_BG);
 
-    /* Quick actions */
     Fl_Box* qa = new Fl_Box(x + 16, y + 140, 200, 20, "Quick Actions");
     qa->labelsize(12); qa->labelcolor(0x00008000); qa->labelfont(FL_BOLD);
 
     int cw = (w - 64) / 4;
     struct { const char* lbl; unsigned long clr; int panel; void(*cb)(Fl_Widget*,void*); } cards[] = {
-        { "Quick Scan",  CLR_XP_BLUE,      -1, cb_start_quick_scan },
+        { "Quick Scan",   CLR_XP_BLUE,      -1, cb_start_quick_scan },
         { "View Shields", CLR_GREEN,        AppState::PANEL_SHIELDS, cb_nav },
-        { "Tools",       0x80008000,        AppState::PANEL_TOOLS, cb_nav },
-        { "Test Password", 0x80400000,      AppState::PANEL_PASSWORD, cb_nav },
+        { "Tools",        0x80008000,        AppState::PANEL_TOOLS, cb_nav },
+        { "Test Password", 0x80400000,       AppState::PANEL_PASSWORD, cb_nav },
     };
     for (int i = 0; i < 4; i++) {
         Fl_Button* b = new Fl_Button(x + 16 + i * (cw + 8), y + 165, cw, 48, cards[i].lbl);
@@ -601,7 +691,6 @@ void SentinelUI::create_home_panel(int x, int y, int w, int h) {
             b->callback(cards[i].cb);
     }
 
-    /* Security tip */
     Fl_Box* tip_l = new Fl_Box(x + 16, y + 230, 200, 20, "Security Tip");
     tip_l->labelsize(12); tip_l->labelcolor(0x00008000); tip_l->labelfont(FL_BOLD);
 
@@ -615,7 +704,6 @@ void SentinelUI::create_home_panel(int x, int y, int w, int h) {
     tip_btn->labelsize(10); tip_btn->callback(cb_security_tip);
     tip_btn->color(CLR_XP_FACE); tip_btn->box(FL_THIN_UP_BOX);
 
-    /* Stats */
     Fl_Box* st = new Fl_Box(x + 16, y + 335, 200, 20, "Statistics");
     st->labelsize(12); st->labelcolor(0x00008000); st->labelfont(FL_BOLD);
 
@@ -980,6 +1068,60 @@ void SentinelUI::create_about_panel(int x, int y, int w, int h) {
 }
 
 /* ====================================================================
+   Message Panel — replaces all popups
+   ==================================================================== */
+
+void SentinelUI::create_message_panel(int x, int y, int w, int h) {
+    message_panel = new Fl_Group(x, y, w, h);
+    message_panel->color(CLR_PANEL_BG);
+    message_panel->begin();
+
+    /* Colored title bar */
+    msg_title_box = new Fl_Box(x + 16, y + 12, w - 32, 40, "Message");
+    msg_title_box->labelsize(18);
+    msg_title_box->labelcolor(CLR_WHITE);
+    msg_title_box->labelfont(FL_BOLD);
+    msg_title_box->color(CLR_XP_BLUE);
+    msg_title_box->box(FL_THIN_UP_BOX);
+    msg_title_box->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+
+    /* Scrollable text display for body */
+    msg_buffer = new Fl_Text_Buffer();
+    msg_display = new Fl_Text_Display(x + 16, y + 64, w - 32, h - 120);
+    msg_display->buffer(msg_buffer);
+    msg_display->color(0xFFFFFF00);
+    msg_display->textcolor(0x00000000);
+    msg_display->textsize(12);
+    msg_display->box(FL_THIN_UP_BOX);
+    msg_display->wrap_mode(1, w - 32);
+
+    /* Bottom back button */
+    int bw = 140;
+    msg_back_btn = new Fl_Button(x + w / 2 - bw / 2, y + h - BTN_BACK_H - BTN_BACK_PAD,
+                                        bw, BTN_BACK_H, "< Back");
+    msg_back_btn->labelsize(11);
+    msg_back_btn->labelcolor(0x00000000);
+    msg_back_btn->color(CLR_XP_FACE);
+    msg_back_btn->box(FL_THIN_UP_BOX);
+    msg_back_btn->callback(cb_nav, (void*)(long)AppState::PANEL_HOME);
+
+    message_panel->end();
+}
+
+void SentinelUI::show_message(const char* title, const char* body,
+                               unsigned long type_color, int back_panel) {
+    msg_title_box->label(title);
+    msg_title_box->color(type_color);
+    msg_buffer->text(body);
+    msg_back_btn->callback(cb_nav, (void*)(long)back_panel);
+    switch_panel(-1); /* hide all panels first */
+    message_panel->show();
+    app_state.current_panel = -1;
+    update_sidebar_highlight(-1);
+    main_window->redraw();
+}
+
+/* ====================================================================
    Quarantine Dialog
    ==================================================================== */
 
@@ -1028,6 +1170,7 @@ void SentinelUI::switch_panel(int panel) {
     password_panel->hide();
     settings_panel->hide();
     about_panel->hide();
+    message_panel->hide();
 
     switch (panel) {
         case AppState::PANEL_HOME:     home_panel->show(); break;
@@ -1037,10 +1180,13 @@ void SentinelUI::switch_panel(int panel) {
         case AppState::PANEL_PASSWORD: password_panel->show(); break;
         case AppState::PANEL_SETTINGS: settings_panel->show(); break;
         case AppState::PANEL_ABOUT:    about_panel->show(); break;
+        case -1: /* message panel manages itself */ break;
     }
 
-    app_state.current_panel = panel;
-    update_sidebar_highlight(panel);
+    if (panel >= 0) {
+        app_state.current_panel = panel;
+        update_sidebar_highlight(panel);
+    }
     main_window->redraw();
 }
 

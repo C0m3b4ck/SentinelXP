@@ -33,6 +33,12 @@
 #define BTN_BACK_H     30
 #define BTN_BACK_PAD   8
 
+/* ---- Message panel color constants ---- */
+#define CLR_MSG_INFO    0x0055E500
+#define CLR_MSG_SUCCESS 0x00800000
+#define CLR_MSG_WARN    0xC0A00000
+#define CLR_MSG_ERROR   0xCC000000
+
 /* ---- XP Luna palette ---- */
 #define CLR_XP_BLUE        0x0055E500
 #define CLR_XP_LIGHT       0x3D95FF00
@@ -66,6 +72,10 @@ public:
     void log_scan_message(const std::string& msg);
     void log_to_display(Fl_Text_Display* display, const std::string& msg);
 
+    /* Show a full-screen message panel */
+    void show_message(const char* title, const char* body,
+                      unsigned long type_color, int back_panel);
+
     AppState app_state;
     Settings settings;
     HashDatabase hash_db;
@@ -97,6 +107,13 @@ public:
     Fl_Group* settings_panel;
     Fl_Group* about_panel;
     Fl_Group* password_panel;
+    Fl_Group* message_panel;
+
+    /* Message panel widgets */
+    Fl_Box* msg_title_box;
+    Fl_Text_Display* msg_display;
+    Fl_Text_Buffer* msg_buffer;
+    Fl_Button* msg_back_btn;
 
     /* Home */
     Fl_Box* home_status_box;
@@ -154,6 +171,7 @@ private:
     void create_settings_panel(int x, int y, int w, int h);
     void create_about_panel(int x, int y, int w, int h);
     void create_password_panel(int x, int y, int w, int h);
+    void create_message_panel(int x, int y, int w, int h);
     void create_quarantine_dialog();
     void update_sidebar_highlight(int panel);
 };

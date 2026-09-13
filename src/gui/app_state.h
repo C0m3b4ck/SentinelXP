@@ -1,0 +1,94 @@
+#ifndef APP_STATE_H
+#define APP_STATE_H
+
+#include <string>
+#include <vector>
+#include <ctime>
+
+struct ScanResult {
+    std::string filepath;
+    std::string hash;
+    bool is_threat;
+    std::string threat_name;
+    std::string action_taken;
+};
+
+struct QuarantineEntry {
+    std::string original_path;
+    std::string quarantine_path;
+    std::string hash;
+    std::string threat_name;
+    std::string timestamp;
+};
+
+struct ConnectionInfo {
+    unsigned long pid;
+    std::string process_name;
+    std::string local_addr;
+    unsigned short local_port;
+    std::string remote_addr;
+    unsigned short remote_port;
+    std::string state;
+};
+
+struct IntegrityResult {
+    std::string filepath;
+    bool exists;
+    bool readable;
+    bool is_correct_size;
+    std::string expected_hash;
+    std::string actual_hash;
+};
+
+class AppState {
+public:
+    AppState();
+
+    bool real_time_protection;
+    bool file_monitor;
+    bool behaviour_blocker;
+    bool clipboard_protector;
+    bool network_monitor;
+    bool anti_phishing;
+    bool mitm_detector;
+    bool packet_inspector;
+    bool download_prevention;
+    bool port_fortifier;
+    bool auto_quarantine;
+    bool scan_hidden_files;
+    bool scan_archives;
+    bool inspect_executables;
+    bool fuzzy_hash;
+    bool play_alert_sound;
+    bool vigilant_mode;
+    bool anti_lockout;
+    bool start_with_windows;
+    bool minimize_to_tray;
+    bool check_updates;
+    bool block_suspicious_countries;
+    bool enable_blacklist;
+
+    bool scan_in_progress;
+    bool scan_cancelled;
+    int scan_progress;
+    std::string scan_current_file;
+    std::vector<ScanResult> scan_results;
+    int total_files_scanned;
+    int threats_found;
+    int files_quarantined;
+
+    std::vector<QuarantineEntry> quarantine_entries;
+    std::vector<ConnectionInfo> active_connections;
+
+    int current_panel;
+    enum Panel { PANEL_HOME, PANEL_SCAN, PANEL_SHIELDS, PANEL_TOOLS, PANEL_SETTINGS, PANEL_ABOUT, PANEL_PASSWORD };
+
+    std::string settings_path;
+    std::string quarantine_dir;
+    std::string log_path;
+    std::string hash_db_path;
+
+    void reset_stats();
+};
+
+#endif

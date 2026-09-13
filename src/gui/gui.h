@@ -27,31 +27,29 @@
 #include <FL/Fl_File_Chooser.H>
 #include <FL/fl_ask.H>
 
-/* XP Luna-ish palette */
-#define CLR_TOOLBAR_BG     0x0055E500
-#define CLR_TOOLBAR_BTN    0x0055E500
-#define CLR_TOOLBAR_HOVER  0x3D95FF00
-#define CLR_TOOLBAR_PRESSED 0x003DA600
-#define CLR_MENUBAR_BG     0x0055E500
-#define CLR_GREEN          0x00800000
-#define CLR_YELLOW         0xC0A00000
-#define CLR_RED            0xCC000000
-#define CLR_BLUE           0x0055E500
-#define CLR_PANEL_BG       0xECE9D800
-#define CLR_PANEL_FG       0x00000000
-#define CLR_ACCENT         0x0055E500
-#define CLR_WHITE          0xFFFFFF00
-#define CLR_GROUPBOX_BG    0xECE9D800
-#define CLR_GROUPBOX_FG    0x00000000
-#define CLR_INPUT_BG       0xFFFFFF00
+/* ---- Layout constants ---- */
+#define SIDEBAR_W      140
+#define TITLE_BAR_H    32
+#define BTN_BACK_H     30
+#define BTN_BACK_PAD   8
+
+/* ---- XP Luna palette ---- */
 #define CLR_XP_BLUE        0x0055E500
 #define CLR_XP_LIGHT       0x3D95FF00
 #define CLR_XP_DARK        0x003DA600
 #define CLR_XP_SEP         0xC0C0C000
 #define CLR_XP_FACE        0xECE9D800
 #define CLR_XP_HIGHLIGHT   0x316AC500
-#define CLR_TB_ACTIVE      0x316AC500
-#define CLR_TB_NORMAL      0xECE9D800
+#define CLR_GREEN          0x00800000
+#define CLR_YELLOW         0xC0A00000
+#define CLR_RED            0xCC000000
+#define CLR_PANEL_BG       0xECE9D800
+#define CLR_WHITE          0xFFFFFF00
+#define CLR_SIDEBAR_BG     0x003DA600
+#define CLR_SIDEBAR_BTN    0x0048B200
+#define CLR_SIDEBAR_ACT    0x316AC500
+#define CLR_SIDEBAR_FG     0xFFFFFF00
+#define CLR_SIDEBAR_NFG    0xD0D0D000
 
 class SentinelUI {
 public:
@@ -60,7 +58,6 @@ public:
 
     void show();
     void hide();
-
     void switch_panel(int panel);
 
     void update_home_status();
@@ -89,6 +86,9 @@ public:
 
     Fl_Window* main_window;
 
+    /* Sidebar navigation buttons */
+    Fl_Button* nav_buttons[7];
+
     /* Panels */
     Fl_Group* home_panel;
     Fl_Group* scan_panel;
@@ -97,9 +97,6 @@ public:
     Fl_Group* settings_panel;
     Fl_Group* about_panel;
     Fl_Group* password_panel;
-
-    /* Toolbar buttons (for active highlighting) */
-    Fl_Button* tb_buttons[7];
 
     /* Home */
     Fl_Box* home_status_box;
@@ -149,7 +146,7 @@ public:
 
 private:
     void build_ui();
-    void create_toolbar();
+    void create_sidebar();
     void create_home_panel(int x, int y, int w, int h);
     void create_scan_panel(int x, int y, int w, int h);
     void create_shields_panel(int x, int y, int w, int h);
@@ -158,7 +155,7 @@ private:
     void create_about_panel(int x, int y, int w, int h);
     void create_password_panel(int x, int y, int w, int h);
     void create_quarantine_dialog();
-    void update_toolbar_highlight(int panel);
+    void update_sidebar_highlight(int panel);
 };
 
 #endif

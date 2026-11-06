@@ -1,5 +1,5 @@
 #include "test_framework.h"
-#include "../src/gui/app_state.h"
+#include "sentinel/app_state.h"
 
 TEST(app_state_defaults) {
     AppState state;

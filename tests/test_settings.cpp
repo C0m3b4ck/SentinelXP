@@ -1,6 +1,6 @@
 #include "test_framework.h"
-#include "../src/gui/settings.h"
-#include "../src/gui/app_state.h"
+#include "sentinel/settings.h"
+#include "sentinel/app_state.h"
 #include <fstream>
 #include <cstdio>
 

@@ -1,5 +1,5 @@
 #include "test_framework.h"
-#include "../src/gui/integrity.h"
+#include "sentinel/integrity.h"
 #include <cstdio>
 #include <fstream>
 

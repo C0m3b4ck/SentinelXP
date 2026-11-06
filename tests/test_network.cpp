@@ -1,5 +1,5 @@
 #include "test_framework.h"
-#include "../src/gui/network.h"
+#include "sentinel/network.h"
 #include <cstring>
 #include <cstdio>
 #include <fstream>

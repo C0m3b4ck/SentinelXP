@@ -9,10 +9,17 @@
 *.dylib
 *.exe
 *.app
+*.pdb
+*.ilk
+*.exp
+*.stackdump
+*.dSYM/
 
 # Build directories
 build/
 build-*/
+out/
+dist/
 
 # MinGW / GCC
 *.d
@@ -22,9 +29,12 @@ build-*/
 # FLTK generated
 *.fl
 
-# IDE files
+# IDE / editor files
 .vscode/
 .idea/
+.clangd/
+.cache/
+compile_commands.json
 *.swp
 *.swo
 *~
@@ -38,6 +48,7 @@ build-*/
 *.opensdf
 *.VC.db
 *.VC.VC.opendb
+*.rej
 
 # OS files
 .DS_Store
@@ -61,10 +72,16 @@ __pycache__/
 logs/
 *.log
 
-# Settings / Config (user-generated)
-settings/sentinel.cfg
-quarantine/
-data/malware_hashes.db
+# Runtime data written next to the executable
+/settings/
+/quarantine/
+/data/hash_db.txt
+/data/malware_hashes.db
+
+# Test output
+/telemetry_test_report.txt
+/tests/telemetry_test_report.txt
+*_test_report.txt
 
 # Temp files
 tmp/
@@ -74,6 +91,7 @@ temp/
 *.orig
 
 # Compiled binaries (keep only source)
+/sentinelxp
 SentinelXP.exe
 SentinelXP_xp.exe
 SentinelXP_xp64.exe

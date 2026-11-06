@@ -1,5 +1,5 @@
 #include "test_framework.h"
-#include "../src/gui/tools.h"
+#include "sentinel/tools.h"
 #include <cstdio>
 #include <fstream>
 #include <sys/stat.h>

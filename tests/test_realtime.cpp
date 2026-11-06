@@ -1,5 +1,5 @@
 #include "test_framework.h"
-#include "../src/gui/realtime.h"
+#include "sentinel/realtime.h"
 #include <cstdio>
 
 TEST(realtime_monitor_initial) {

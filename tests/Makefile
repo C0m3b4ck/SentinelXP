@@ -1,28 +1,45 @@
 # SentinelXP Automated Tests
-# Compiles and runs unit tests for non-GUI modules on the host system
+# Compiles and runs unit tests for the core engine on the host (Linux).
+# Engine lives in ../src/core, public API in ../include/sentinel.
 
 CXX ?= g++
-CXXFLAGS = -std=c++98 -Wall -Wextra -O2 -I../src/gui
-LDFLAGS = -lpthread -lssl -lcrypto
+CXXFLAGS = -std=c++98 -Wall -Wextra -O2 -I.. -I../include
+LDFLAGS = -lpthread
 
 BUILD_DIR = build
-SRC_DIR = ../src/gui
+SRC_DIR = ../src/core
 
-# Source files (non-GUI modules only)
-SOURCES = \
+# Every core module is compiled into every test binary. This trades a little
+# build time for a dependency list that can never go stale as modules start
+# using shared helpers (Str, Platform, Logger, Sha256).
+CORE = \
 	$(SRC_DIR)/app_state.cpp \
-	$(SRC_DIR)/settings.cpp \
-	$(SRC_DIR)/hash_db.cpp \
-	$(SRC_DIR)/scanner.cpp \
-	$(SRC_DIR)/realtime.cpp \
-	$(SRC_DIR)/network.cpp \
+	$(SRC_DIR)/cache_cleaner.cpp \
+	$(SRC_DIR)/engine.cpp \
+	$(SRC_DIR)/filename_analyzer.cpp \
 	$(SRC_DIR)/fortifier.cpp \
+	$(SRC_DIR)/hardening_survey.cpp \
+	$(SRC_DIR)/hash_algos.cpp \
+	$(SRC_DIR)/hash_db.cpp \
 	$(SRC_DIR)/integrity.cpp \
+	$(SRC_DIR)/logger.cpp \
+	$(SRC_DIR)/network.cpp \
+	$(SRC_DIR)/pe_parser.cpp \
+	$(SRC_DIR)/platform.cpp \
+	$(SRC_DIR)/pup_scanner.cpp \
 	$(SRC_DIR)/quarantine.cpp \
-	$(SRC_DIR)/tools.cpp
+	$(SRC_DIR)/realtime.cpp \
+	$(SRC_DIR)/sandbox.cpp \
+	$(SRC_DIR)/scanner.cpp \
+	$(SRC_DIR)/settings.cpp \
+	$(SRC_DIR)/sysdir_monitor.cpp \
+	$(SRC_DIR)/telemetry.cpp \
+	$(SRC_DIR)/tools.cpp \
+	$(SRC_DIR)/util.cpp \
+	$(SRC_DIR)/yara.cpp
 
-# Test files
 TESTS = \
+	test_engine \
 	test_hash_db \
 	test_app_state \
 	test_settings \
@@ -32,7 +49,16 @@ TESTS = \
 	test_network \
 	test_quarantine \
 	test_password \
-	test_realtime
+	test_realtime \
+	test_telemetry \
+	test_hardening_survey \
+	test_yara \
+	test_sandbox \
+	test_pe_parser \
+	test_filename_analyzer \
+	test_pup_scanner \
+	test_cache_cleaner \
+	test_sysdir_monitor
 
 .PHONY: all clean test
 
@@ -42,35 +68,8 @@ all: $(addprefix $(BUILD_DIR)/,$(TESTS))
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-$(BUILD_DIR)/test_hash_db: test_hash_db.cpp test_framework.h $(SOURCES) | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_hash_db.cpp $(SOURCES) $(LDFLAGS)
-
-$(BUILD_DIR)/test_app_state: test_app_state.cpp test_framework.h $(SRC_DIR)/app_state.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_app_state.cpp $(SRC_DIR)/app_state.cpp
-
-$(BUILD_DIR)/test_settings: test_settings.cpp test_framework.h $(SRC_DIR)/settings.cpp $(SRC_DIR)/app_state.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_settings.cpp $(SRC_DIR)/settings.cpp $(SRC_DIR)/app_state.cpp
-
-$(BUILD_DIR)/test_integrity: test_integrity.cpp test_framework.h $(SRC_DIR)/integrity.cpp $(SRC_DIR)/hash_db.cpp $(SRC_DIR)/app_state.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_integrity.cpp $(SRC_DIR)/integrity.cpp $(SRC_DIR)/hash_db.cpp $(SRC_DIR)/app_state.cpp $(LDFLAGS)
-
-$(BUILD_DIR)/test_tools: test_tools.cpp test_framework.h $(SRC_DIR)/tools.cpp $(SRC_DIR)/hash_db.cpp $(SRC_DIR)/app_state.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_tools.cpp $(SRC_DIR)/tools.cpp $(SRC_DIR)/hash_db.cpp $(SRC_DIR)/app_state.cpp $(LDFLAGS)
-
-$(BUILD_DIR)/test_fortifier: test_fortifier.cpp test_framework.h $(SRC_DIR)/fortifier.cpp $(SRC_DIR)/app_state.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_fortifier.cpp $(SRC_DIR)/fortifier.cpp $(SRC_DIR)/app_state.cpp
-
-$(BUILD_DIR)/test_network: test_network.cpp test_framework.h $(SRC_DIR)/network.cpp $(SRC_DIR)/app_state.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_network.cpp $(SRC_DIR)/network.cpp $(SRC_DIR)/app_state.cpp $(LDFLAGS)
-
-$(BUILD_DIR)/test_quarantine: test_quarantine.cpp test_framework.h $(SRC_DIR)/quarantine.cpp $(SRC_DIR)/hash_db.cpp $(SRC_DIR)/app_state.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_quarantine.cpp $(SRC_DIR)/quarantine.cpp $(SRC_DIR)/hash_db.cpp $(SRC_DIR)/app_state.cpp $(LDFLAGS)
-
-$(BUILD_DIR)/test_password: test_password.cpp test_framework.h | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_password.cpp
-
-$(BUILD_DIR)/test_realtime: test_realtime.cpp test_framework.h $(SRC_DIR)/realtime.cpp $(SRC_DIR)/hash_db.cpp $(SRC_DIR)/app_state.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -o $@ test_realtime.cpp $(SRC_DIR)/realtime.cpp $(SRC_DIR)/hash_db.cpp $(SRC_DIR)/app_state.cpp $(LDFLAGS)
+$(BUILD_DIR)/%: %.cpp test_framework.h $(CORE) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -o $@ $< $(CORE) $(LDFLAGS)
 
 test: all
 	@echo "=========================================="

@@ -1,5 +1,5 @@
 #include "test_framework.h"
-#include "../src/gui/fortifier.h"
+#include "sentinel/fortifier.h"
 #include <cstdio>
 
 TEST(fortifier_default_rules) {

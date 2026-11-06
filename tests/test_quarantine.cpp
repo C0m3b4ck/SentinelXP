@@ -1,5 +1,5 @@
 #include "test_framework.h"
-#include "../src/gui/quarantine.h"
+#include "sentinel/quarantine.h"
 #include <cstdio>
 #include <fstream>
 #include <sys/stat.h>

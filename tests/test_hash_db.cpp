@@ -1,5 +1,5 @@
 #include "test_framework.h"
-#include "../src/gui/hash_db.h"
+#include "sentinel/hash_db.h"
 #include <fstream>
 #include <cstdio>
 

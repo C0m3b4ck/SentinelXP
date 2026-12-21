@@ -92,6 +92,10 @@ temp/
 
 # Compiled binaries (keep only source)
 /sentinelxp
+sentinelxp-gui
+sentinelxp-tui
+sentinelxp-dbg
+sentinelxp-optdbg
 SentinelXP.exe
 SentinelXP_xp.exe
 SentinelXP_xp64.exe

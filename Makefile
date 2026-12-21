@@ -1,13 +1,17 @@
 # SentinelXP - Antivirus engine for Windows XP
 #
-# Engine (src/core) + console CLI (src/cli). There is no GUI anywhere.
-# The CLI is just one consumer of SentinelEngine, the same API a GUI would use.
+# Engine (src/core) + console CLI (src/cli) + FLTK 1.1.x GUI (src/gui).
+# The CLI and the GUI are just two consumers of SentinelEngine, the same API.
 #
 # Targets:
-#   all / linux    - host build (Linux) -> sentinelxp
-#   win32x86       - XP/2003 32-bit cross-build -> SentinelXP_xp.exe (+ IAT patch)
-#   win32x64       - XP x64/2003/2008 64-bit cross-build -> SentinelXP_xp64.exe
-#   test           - build + run the full unit-test suite (tests/Makefile)
+#   all / linux       - host build (Linux) -> sentinelxp
+#   linuxgui          - host GUI build -> sentinelxp-gui (FLTK bundled)
+#   tui               - host ncurses TUI -> sentinelxp-tui (host only)
+#   win32x86          - XP/2003 32-bit cross-build -> SentinelXP_xp.exe (+ IAT patch)
+#   win32x64          - XP x64/2003/2008 64-bit cross-build -> SentinelXP_xp64.exe
+#   win32x86gui       - XP 32-bit GUI -> SentinelXP_gui_xp.exe (+ IAT patch)
+#   win32x64gui       - XP x64 GUI -> SentinelXP_gui_xp64.exe
+#   test              - build + run the full unit-test suite (tests/Makefile)
 #   clean / rebuild
 #
 # Each architecture builds into its own directory (build/host, build/xp32,
@@ -34,12 +38,38 @@ LDFLAGS   =
 # Recursive so the per-target CORE_C / BUILD_DIR overrides take effect.
 CORE_CPP := $(wildcard src/core/*.cpp)
 CORE_C    =
-SOURCES   = $(CORE_CPP) src/cli/main.cpp $(CORE_C)
+SOURCES   = $(CORE_CPP) $(CLI_SRC) $(GUI_SOURCES) $(TUI_SOURCES) $(CORE_C)
 OBJECTS   = $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(filter %.cpp,$(SOURCES))) \
             $(patsubst %.c,$(BUILD_DIR)/%.o,$(filter %.c,$(SOURCES)))
+ifeq ($(WITH_FLTK),1)
+OBJECTS  += $(FLTK_OBJS)
+endif
 
 WIN_LIBS = -lws2_32 -liphlpapi -ladvapi32 -lshell32 -lole32 -loleaut32 \
            -luuid -lshlwapi
+# Extra libraries for the GUI builds (FLTK 1.1 needs these on Windows; the
+# host GUI needs X11).
+WIN_GUI_LIBS = $(WIN_LIBS) -lcomctl32 -lwinmm
+HOST_GUI_LIBS = -lX11 -lXext -lpthread
+
+# --- bundled FLTK 1.1.10 ---------------------------------------------------
+# Compiled straight from source (no CMake: FLTK 1.1's build files predate
+# modern CMake).  SOURCES.mk lists the units; platform *_win32/_mac/_x files
+# are #include-d by their dispatch files, so the flat list builds everywhere.
+FLTK_DIR = third_party/fltk-1.1.10
+include $(FLTK_DIR)/SOURCES.mk
+
+FLTK_OBJS = \
+  $(patsubst $(FLTK_DIR)/src/%.cxx,$(BUILD_DIR)/fltk/%.o,$(addprefix $(FLTK_DIR)/,$(FLTK_SRC_CXX))) \
+  $(patsubst $(FLTK_DIR)/src/%.c,$(BUILD_DIR)/fltk/%.o,$(addprefix $(FLTK_DIR)/,$(FLTK_SRC_C)))
+
+# WITH_FLTK=1 (passed on the command line by the *gui targets) pulls the
+# FLTK objects into the link.  The CLI_SRC override drops src/cli/main.cpp
+# (the GUI has its own main) and GUI_SOURCES adds src/gui/*.cpp.
+WITH_FLTK =
+GUI_SOURCES =
+TUI_SOURCES =
+CLI_SRC = src/cli/main.cpp
 
 # --wrap redirects the C++ runtime's Vista+ calls to our shims.
 WRAP_FLAGS = -Wl,--wrap=GetThreadId \
@@ -48,7 +78,8 @@ WRAP_FLAGS = -Wl,--wrap=GetThreadId \
              -Wl,--wrap=WakeConditionVariable \
              -Wl,--wrap=WakeAllConditionVariable
 
-.PHONY: all linux win32x86 win32x64 test clean rebuild dirs _build _patch
+.PHONY: all linux linuxgui tui win32x86 win32x64 win32x86gui win32x64gui \
+        test clean rebuild dirs _build _patch
 
 all: linux
 
@@ -56,6 +87,23 @@ linux:
 	@$(MAKE) --no-print-directory _build \
 		BUILD_DIR=build/host TARGET=sentinelxp LIBS="-lpthread" \
 		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE"
+
+# --- host GUI (Linux dev build; same code as the Windows GUIs) -------------
+linuxgui:
+	@$(MAKE) --no-print-directory _build \
+		BUILD_DIR=build/host TARGET=sentinelxp-gui \
+		WITH_FLTK=1 CLI_SRC= GUI_SOURCES="$(wildcard src/gui/*.cpp)" \
+		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE -I$(FLTK_DIR) -I$(FLTK_DIR)/src" \
+		LDFLAGS="$(LDFLAGS)" \
+		LIBS="$(HOST_GUI_LIBS)"
+
+# --- host TUI (ncurses; host only - the XP console has no ncurses) ---------
+tui:
+	@$(MAKE) --no-print-directory _build \
+		BUILD_DIR=build/host TARGET=sentinelxp-tui \
+		CLI_SRC= TUI_SOURCES="$(wildcard src/tui/*.cpp)" \
+		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE" \
+		LIBS="-lpthread -lncurses"
 
 # --- Windows XP 32-bit -----------------------------------------------------
 win32x86:
@@ -81,6 +129,32 @@ win32x64:
 		LIBS="$(WIN_LIBS)"
 	@$(MAKE) --no-print-directory _patch TARGET=SentinelXP_xp64.exe
 
+# --- Windows XP 32-bit GUI ---------------------------------------------------
+win32x86gui:
+	@$(MAKE) --no-print-directory _build \
+		BUILD_DIR=build/xp32 TARGET=SentinelXP_gui_xp.exe \
+		WITH_FLTK=1 CLI_SRC= GUI_SOURCES="$(wildcard src/gui/*.cpp)" \
+		CORE_C=src/core/wincompat_shim.c \
+		CXX=i686-w64-mingw32-g++-posix CC=i686-w64-mingw32-gcc-posix \
+		CXXFLAGS="$(CXXFLAGS) -DWIN32 -D_WIN32_WINNT=0x0501 -DWINVER=0x0501 -D_WIN32_IE=0x0501 -I$(FLTK_DIR) -I$(FLTK_DIR)/src" \
+		CFLAGS="$(CFLAGS) -DWIN32" \
+		LDFLAGS="-static -static-libgcc -static-libstdc++ -mwindows $(WRAP_FLAGS)" \
+		LIBS="$(WIN_GUI_LIBS)"
+	@$(MAKE) --no-print-directory _patch TARGET=SentinelXP_gui_xp.exe
+
+# --- Windows XP x64 GUI -------------------------------------------------------
+win32x64gui:
+	@$(MAKE) --no-print-directory _build \
+		BUILD_DIR=build/xp64 TARGET=SentinelXP_gui_xp64.exe \
+		WITH_FLTK=1 CLI_SRC= GUI_SOURCES="$(wildcard src/gui/*.cpp)" \
+		CORE_C=src/core/wincompat_shim.c \
+		CXX=x86_64-w64-mingw32-g++-posix CC=x86_64-w64-mingw32-gcc-posix \
+		CXXFLAGS="$(CXXFLAGS) -DWIN32 -D_WIN32_WINNT=0x0502 -DWINVER=0x0502 -D_WIN32_IE=0x0600 -I$(FLTK_DIR) -I$(FLTK_DIR)/src" \
+		CFLAGS="$(CFLAGS) -DWIN32" \
+		LDFLAGS="-static -static-libgcc -static-libstdc++ -mwindows $(WRAP_FLAGS)" \
+		LIBS="$(WIN_GUI_LIBS)"
+	@$(MAKE) --no-print-directory _patch TARGET=SentinelXP_gui_xp64.exe
+
 _patch:
 	@if python3 -c "import pefile" 2>/dev/null; then \
 		python3 patch_pe.py $(TARGET); \
@@ -105,10 +179,21 @@ $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+# FLTK units (vendored, -w silences the 2003-era warning noise).
+$(BUILD_DIR)/fltk/%.o: $(FLTK_DIR)/src/%.cxx
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -w -c -o $@ $<
+
+$(BUILD_DIR)/fltk/%.o: $(FLTK_DIR)/src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -I$(FLTK_DIR) -I$(FLTK_DIR)/src -w -c -o $@ $<
+
 test:
 	@$(MAKE) -C tests test
 
 clean:
-	rm -rf build sentinelxp SentinelXP_xp.exe SentinelXP_xp64.exe
+	rm -rf build sentinelxp SentinelXP_xp.exe SentinelXP_xp64.exe \
+	       sentinelxp-gui SentinelXP_gui_xp.exe SentinelXP_gui_xp64.exe \
+	       sentinelxp-tui
 
 rebuild: clean all

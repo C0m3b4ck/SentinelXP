@@ -12,6 +12,7 @@
 #include "sentinel/platform.h"
 #include "sentinel/util.h"
 
+#include <cstdlib>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -216,6 +217,66 @@ TEST(windows_temp_source_dir_resolution) {
     ASSERT_TRUE(rep.errors.empty());
 
     remove_dir(dir);
+}
+
+TEST(extra_dir_rejects_unsafe_roots) {
+    CacheCleaner cc;
+    ASSERT_FALSE(cc.add_extra_dir(""));
+    ASSERT_FALSE(cc.add_extra_dir(Platform::join(Platform::temp_dir(),
+                                    "sxp_definitely_missing_" + Str::random_hex(4))));
+    /* OS / user locations must never become a delete root. */
+    ASSERT_FALSE(cc.add_extra_dir("/usr"));
+    ASSERT_FALSE(cc.add_extra_dir("/etc"));
+    ASSERT_FALSE(cc.add_extra_dir("/"));
+#ifndef _WIN32
+    const char* home = getenv("HOME");
+    if (home && home[0]) ASSERT_FALSE(cc.add_extra_dir(home));
+#endif
+}
+
+#ifndef _WIN32
+TEST(extra_dir_rejects_symlink_root) {
+    std::string real = make_tmp_dir();
+    std::string link = Platform::join(Platform::temp_dir(),
+                                      "sxp_cache_link_" + Str::random_hex(4));
+    ASSERT_EQ(0, symlink(real.c_str(), link.c_str()));
+
+    CacheCleaner cc;
+    ASSERT_FALSE(cc.add_extra_dir(link));
+
+    Platform::delete_file(link);
+    remove_dir(real);
+}
+#endif
+
+TEST(symlinks_are_never_enumerated) {
+#ifndef _WIN32
+    std::string dir = make_tmp_dir();
+    std::string outside = make_tmp_dir();
+    std::string real = Platform::join(dir, "real.tmp");
+    std::string victim = Platform::join(outside, "victim.tmp");
+    write_file(real, "real");
+    write_file(victim, "outside the scan root");
+    std::string link = Platform::join(dir, "link.tmp");
+    ASSERT_EQ(0, symlink(victim.c_str(), link.c_str()));
+
+    CacheCleaner cc = fresh_extra_cleaner(dir);
+    CacheCleanReport rep = cc.analyze();
+
+    ASSERT_EQ(rep.files_found, 1);
+    ASSERT_EQ(rep.items.size(), (size_t)1);
+    ASSERT_STREQ(rep.items[0].path.c_str(), real.c_str());
+    ASSERT_TRUE(Platform::is_within(rep.items[0].path, rep.items[0].root));
+
+    /* clean() must not touch the symlink target either. */
+    cc.clean();
+    ASSERT_TRUE(Platform::exists(victim));
+
+    Platform::delete_file(link);
+    Platform::delete_file(victim);
+    remove_dir(dir);
+    remove_dir(outside);
+#endif
 }
 
 RUN_ALL_TESTS()

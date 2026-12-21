@@ -20,15 +20,18 @@
  *                   net rules | net apply | net restore
  *   integrity     : integrity run
  *   pup           : pup scan [--threshold N] | pup rules <file>
- *   cache         : cache analyze | cache clean [--min-age N] [--extra <dir>]
+ *   cache         : cache analyze [--min-age N] [--extra <dir> --force-extra]
+ *                   cache clean   [--min-age N] [--extra <dir> --force-extra]
  *   sysdir        : sysdir watch <dir> <seconds> | sysdir status
  *   yara          : yara compile <rulesdir> | yara scan <rulesdir> <file>
- *   sandbox       : sandbox run <file> <timeout_ms> [--dry-run]
+ *   sandbox       : sandbox run <file> <timeout_ms> [--execute]
+ *                   (dry-run unless --execute is given)
  *   inspection    : peinfo <file> | filename <path>
  *   telemetry     : telemetry status | telemetry report | telemetry clear
  *   hardening     : hardening report | hardening set <id> yes|no
- *                   hardening apply [--dry-run]
- *   tools         : tools temp | tools metadata <dir> | tools recent
+ *                   hardening apply [--no-dry-run]
+ *   tools         : tools temp [--delete] | tools metadata <path> [--apply]
+ *                   tools recent [--delete]
  *
  * Exit codes : 0 success, 1 runtime error, 2 bad usage.
  */
@@ -64,14 +67,18 @@ static int usage(const char* argv0) {
         "             net rules | net apply | net restore\n"
         "integrity  : integrity run\n"
         "pup        : pup scan [--threshold N] | pup rules <file>\n"
-        "cache      : cache analyze | cache clean [--min-age N] [--extra <dir>]\n"
+        "cache      : cache analyze [--min-age N] | cache clean [--min-age N]\n"
+        "             [--extra <dir> --force-extra]   (preview: analyze)\n"
         "sysdir     : sysdir watch <dir> <seconds> | sysdir status\n"
         "yara       : yara compile <rulesdir> | yara scan <rulesdir> <file>\n"
-        "sandbox    : sandbox run <file> <timeout_ms> [--dry-run]\n"
+        "sandbox    : sandbox run <file> <timeout_ms> [--execute]\n"
+        "             dry-run unless --execute; NOT a security boundary\n"
         "inspection : peinfo <file> | filename <path>\n"
         "telemetry  : telemetry status | report | clear\n"
-        "hardening  : hardening report | set <id> yes|no | apply [--dry-run]\n"
-        "tools      : tools temp | tools metadata <dir> | tools recent\n",
+        "hardening  : hardening report | set <id> yes|no\n"
+        "             hardening apply [--no-dry-run]   (dry-run by default)\n"
+        "tools      : tools temp [--delete] | tools metadata <path> [--apply]\n"
+        "             tools recent [--delete]   (preview unless --delete)\n",
         argv0);
     return 2;
 }
@@ -104,7 +111,8 @@ static void print_scan_results(const SentinelEngine& e) {
             std::printf("      hash        : %s\n", r.hash.c_str());
         }
         if (r.is_threat) {
-            std::printf("      result      : THREAT (%s)\n", r.threat_name.c_str());
+            std::printf("      result      : THREAT (%s)%s\n", r.threat_name.c_str(),
+                        r.low_confidence ? " [low confidence: never auto-quarantined]" : "");
         } else {
             std::printf("      result      : clean\n");
         }
@@ -406,7 +414,14 @@ static int cmd_pup(SentinelEngine& e, const std::vector<std::string>& args) {
 
 static int cmd_cache(SentinelEngine& e, const std::vector<std::string>& args) {
     if (args.empty()) { std::fprintf(stderr, "cache: missing subcommand\n"); return 2; }
-    std::string age = value_after(args, "--min-age", "0");
+    if (args[0] != "analyze" && args[0] != "clean") {
+        std::fprintf(stderr, "cache: unknown subcommand '%s'\n", args[0].c_str());
+        return 2;
+    }
+
+    /* Default: only files at least one day old.  A user-supplied extra root is
+       a destructive opt-in: it must be accompanied by --force-extra. */
+    std::string age = value_after(args, "--min-age", "1");
     std::string extra = value_after(args, "--extra", "");
     CacheCleaner& c = e.cache_cleaner();
     c.set_min_age_days((int)Str::atol_(age));
@@ -414,13 +429,22 @@ static int cmd_cache(SentinelEngine& e, const std::vector<std::string>& args) {
     c.set_clean_user_temp(true);
     c.set_clean_windows_temp(true);
     c.set_clean_thumbnails(true);
-    if (!extra.empty()) c.add_extra_dir(extra);
 
-    bool do_delete = (args[0] == "clean") || (args[0] == "delete");
-    if (args[0] != "analyze" && !do_delete) {
-        std::fprintf(stderr, "cache: unknown subcommand '%s'\n", args[0].c_str());
-        return 2;
+    if (!extra.empty()) {
+        if (!has_flag(args, "--force-extra")) {
+            std::fprintf(stderr,
+                "cache: --extra requires --force-extra (adds an arbitrary delete root)\n");
+            return 2;
+        }
+        if (!c.add_extra_dir(extra)) {
+            std::fprintf(stderr,
+                "cache: refusing extra dir (missing, symlink, or sensitive location): %s\n",
+                extra.c_str());
+            return 1;
+        }
     }
+
+    bool do_delete = (args[0] == "clean");
     CacheCleanReport rep = do_delete ? c.clean() : c.analyze();
     std::printf("cache %s: %d file(s) %s, %lld bytes%s\n",
                 args[0].c_str(), rep.files_found,
@@ -532,15 +556,20 @@ static int cmd_yara(SentinelEngine& e, const std::vector<std::string>& args) {
 
 static int cmd_sandbox(SentinelEngine& e, const std::vector<std::string>& args) {
     if (args.empty() || args[0] != "run") {
-        std::fprintf(stderr, "sandbox: use 'sandbox run <file> <timeout_ms> [--dry-run]'\n");
+        std::fprintf(stderr, "sandbox: use 'sandbox run <file> <timeout_ms> [--execute]'\n");
         return 2;
     }
     if (args.size() < 3) { std::fprintf(stderr, "sandbox run: need <file> <timeout_ms>\n"); return 2; }
     int timeout = (int)Str::atol_(args[2]);
     Sandbox& sb = e.sandbox();
-    sb.set_dry_run(has_flag(args, "--dry-run"));
+    bool execute = has_flag(args, "--execute");
+    sb.set_dry_run(!execute);
+
+    std::printf("WARNING: the sandbox is a behaviour-observation aid, NOT a security\n"
+                "         boundary. A sample can still modify this user's files and\n"
+                "         registry. Run untrusted samples in a throwaway VM.\n");
     std::printf("sandboxing %s (timeout %d ms%s)...\n", args[1].c_str(), timeout,
-                sb.dry_run() ? ", dry-run" : "");
+                execute ? ", EXECUTE" : ", dry-run: target will NOT be run");
     if (!sb.init(Platform::join(Platform::temp_dir(), "sentinel_sandbox"))) {
         std::fprintf(stderr, "sandbox: unsupported platform\n");
         return 1;
@@ -689,9 +718,11 @@ static int cmd_hardening(SentinelEngine& e, const std::vector<std::string>& args
         return 0;
     }
     if (args[0] == "apply") {
-        bool dry = !has_flag(args, "--dry-run") ? true : false;
-        /* default is dry-run; pass --no-dry-run to actually apply */
-        if (has_flag(args, "--no-dry-run")) dry = false;
+        /* Dry-run is the default; only --no-dry-run actually changes the OS. */
+        bool dry = !has_flag(args, "--no-dry-run");
+        if (dry) {
+            std::printf("hardening apply: DRY RUN (pass --no-dry-run to apply)\n");
+        }
         HardeningReport rep = e.hardening_report();
         ApplyResult res = e.hardening_apply(rep, dry);
         if (dry) std::printf("DRY RUN - nothing changed\n");
@@ -712,30 +743,60 @@ static int cmd_hardening(SentinelEngine& e, const std::vector<std::string>& args
 
 static int cmd_tools(SentinelEngine& e, const std::vector<std::string>& args) {
     if (args.empty()) { std::fprintf(stderr, "tools: missing subcommand\n"); return 2; }
+
     if (args[0] == "temp") {
-        int n = e.temp_cleaner().clean_temp_files();
-        std::printf("removed %d temp file(s):\n%s", n,
-                    e.temp_cleaner().get_last_report().c_str());
-        return 0;
-    }
-    if (args[0] == "metadata") {
-        if (args.size() < 2) { std::fprintf(stderr, "tools metadata: missing dir/file\n"); return 2; }
-        if (Platform::is_dir(args[1])) {
-            std::vector<MetadataResult> res = e.metadata_wiper().wipe_directory(args[1], true);
-            for (size_t i = 0; i < res.size(); i++) {
-                std::printf("%s\n", res[i].message.c_str());
-            }
+        TempCleaner& tc = e.temp_cleaner();
+        if (!has_flag(args, "--delete")) {
+            std::vector<std::string> files = tc.get_temp_files();
+            std::printf("temp preview: %d file(s) qualify (older than %lld h)\n",
+                        (int)files.size(), tc.min_age_seconds() / 3600);
+            for (size_t i = 0; i < files.size(); i++)
+                std::printf("  %s\n", files[i].c_str());
+            std::printf("nothing removed; pass --delete to remove them\n");
             return 0;
         }
-        MetadataResult res = e.metadata_wiper().wipe_file(args[1]);
-        std::printf("%s\n", res.message.c_str());
+        int n = tc.clean_temp_files();
+        std::printf("removed %d temp file(s):\n%s", n,
+                    tc.get_last_report().c_str());
         return 0;
     }
+
+    if (args[0] == "metadata") {
+        if (args.size() < 2) { std::fprintf(stderr, "tools metadata: missing dir/file\n"); return 2; }
+        bool apply = has_flag(args, "--apply");
+        MetadataWiper& mw = e.metadata_wiper();
+        mw.set_dry_run(!apply);
+        std::printf("%s\n", apply ? "metadata: APPLY (files will be rewritten)"
+                                  : "metadata: dry-run (pass --apply to rewrite files)");
+
+        if (Platform::is_dir(args[1])) {
+            std::vector<MetadataResult> res = mw.wipe_directory(args[1], true);
+            int changed = 0;
+            for (size_t i = 0; i < res.size(); i++) {
+                if (res[i].success) changed++;
+                std::printf("  %s: %s\n", res[i].filepath.c_str(),
+                            res[i].message.c_str());
+            }
+            std::printf("%d candidate(s) processed, %d successful\n",
+                        (int)res.size(), changed);
+            return 0;
+        }
+        MetadataResult res = mw.wipe_file(args[1]);
+        std::printf("%s: %s\n", res.filepath.c_str(), res.message.c_str());
+        return res.success ? 0 : 1;
+    }
+
     if (args[0] == "recent") {
+        if (!has_flag(args, "--delete")) {
+            std::fprintf(stderr,
+                "tools recent: destructive; pass --delete to clear recent-document history\n");
+            return 2;
+        }
         e.activity_wiper().clear_recent_documents();
         std::printf("%s", e.activity_wiper().get_last_report().c_str());
         return 0;
     }
+
     std::fprintf(stderr, "tools: unknown subcommand '%s'\n", args[0].c_str());
     return 2;
 }

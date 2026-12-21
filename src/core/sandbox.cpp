@@ -91,6 +91,39 @@ static void sb_trim_slash(std::string& s) {
         s.erase(s.size() - 1);
 }
 
+/*
+ * Remove our own sandbox work tree.  Only called with the unique directory we
+ * created below base_dir_.  Symlinks are unlinked, never followed, and the
+ * walk is depth/entry bounded so a hostile sample that fills the tree cannot
+ * turn cleanup into an unbounded operation.
+ */
+static void sb_remove_tree(const std::string& path, const std::string& root,
+                           int depth, size_t& budget) {
+    if (depth > 64 || budget == 0) return;
+    if (!Platform::is_within(path, root)) return;
+
+    if (Platform::is_symlink(path)) {
+        Platform::delete_file(path);
+        return;
+    }
+    if (Platform::is_dir(path)) {
+        std::vector<std::string> items = Platform::list_dir(path);
+        for (size_t i = 0; i < items.size() && budget > 0; i++) {
+            sb_remove_tree(items[i], root, depth + 1, budget);
+        }
+#ifdef _WIN32
+        RemoveDirectoryA(path.c_str());
+#else
+        rmdir(path.c_str());
+#endif
+        return;
+    }
+    if (Platform::is_file(path)) {
+        Platform::delete_file(path);
+        budget--;
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /* process snapshot (best effort)                                      */
 /* ------------------------------------------------------------------ */
@@ -204,7 +237,7 @@ static void collect_dir(const std::string& dir, Sandbox::Snapshot& s,
 /* ------------------------------------------------------------------ */
 
 Sandbox::Sandbox()
-    : timeout_ms_(5000), dry_run_(false) {}
+    : timeout_ms_(5000), dry_run_(true) {}
 
 Sandbox::~Sandbox() {}
 
@@ -231,6 +264,17 @@ bool Sandbox::init(const std::string& base_dir) {
     }
     base_dir_ = base_dir;
     sb_trim_slash(base_dir_);
+
+    /* Never let the sandbox live inside an OS/user area that must not be
+       written to (Windows dir, Program Files, system Unix trees, $HOME).
+       The OS temp area is explicitly permitted: it is where the default
+       sandbox lives, including the XP per-user temp directory. */
+    bool under_temp = Platform::is_within(base_dir_, Platform::temp_dir());
+    if (!under_temp && Platform::is_sensitive_path(base_dir_)) {
+        SLOG_WARN("Sandbox::init: refusing sensitive base dir " + base_dir_);
+        base_dir_.clear();
+        return false;
+    }
 
     if (!is_supported()) {
         /* Safe no-op: remember the area for snapshot diffing only. */
@@ -336,8 +380,15 @@ SandboxReport Sandbox::run(const std::string& filepath, int timeout_ms) {
     int tmo = (timeout_ms > 0) ? timeout_ms : timeout_ms_;
     if (tmo <= 0) tmo = 5000;
 
+    if (Platform::is_symlink(filepath)) {
+        r.error = "refusing to sandbox a symlink";
+        r.verdict = "error";
+        SandboxEvent e; e.type = "error"; e.path = filepath; e.detail = r.error;
+        r.events.push_back(e);
+        return r;
+    }
     if (!Platform::exists(filepath) || !Platform::is_file(filepath)) {
-        r.error = "target file not found";
+        r.error = "target file not found (or not a regular file)";
         r.verdict = "error";
         SandboxEvent e; e.type = "error"; e.path = filepath; e.detail = r.error;
         r.events.push_back(e);
@@ -351,25 +402,44 @@ SandboxReport Sandbox::run(const std::string& filepath, int timeout_ms) {
     }
 
     bool supported = is_supported();
+    bool do_launch = supported && !dry_run_;
 
-    /* Copy the target into the isolated working dir.  The original is NEVER
-       executed in place. */
-    std::string work = Platform::join(base_dir_, "work");
-    Platform::make_dir(work);
-    std::string target_copy = Platform::join(work, Platform::basename(filepath));
+    /* The original is NEVER executed in place.  Only when we are actually
+       going to launch do we copy the target into a fresh, unique working dir.
+       Dry-run touches no files at all. */
+    std::string work;
+    std::string target_copy;
+    if (do_launch) {
+        for (int attempt = 0; attempt < 16; attempt++) {
+            work = Platform::join(base_dir_,
+                                  "work-" + Str::random_hex(8));
+            if (!Platform::exists(work) && Platform::make_dir(work)) break;
+            work.clear();
+        }
+        if (work.empty()) {
+            r.error = "failed to create unique sandbox work dir";
+            r.verdict = "error";
+            SandboxEvent e; e.type = "error"; e.path = filepath; e.detail = r.error;
+            r.events.push_back(e);
+            return r;
+        }
 
-    if (!Platform::copy_file(filepath, target_copy)) {
-        r.error = "failed to copy target into sandbox";
-        r.verdict = "error";
-        SandboxEvent e; e.type = "error"; e.path = filepath; e.detail = r.error;
-        r.events.push_back(e);
-        return r;
-    }
+        target_copy = Platform::join(work, Platform::basename(filepath));
+        if (!Platform::copy_file(filepath, target_copy)) {
+            r.error = "failed to copy target into sandbox";
+            r.verdict = "error";
+            SandboxEvent e; e.type = "error"; e.path = filepath; e.detail = r.error;
+            r.events.push_back(e);
+            size_t budget = 50000;
+            sb_remove_tree(work, base_dir_, 0, budget);
+            return r;
+        }
 
 #ifndef _WIN32
-    /* Make the copy runnable; copy_file only copies contents. */
-    chmod(target_copy.c_str(), 0755);
+        /* Make the copy runnable; copy_file only copies contents. */
+        chmod(target_copy.c_str(), 0755);
 #endif
+    }
 
     /* Build the watch-dir list: sandbox base + temp dir + user dirs. */
     std::vector<std::string> dirs;
@@ -384,8 +454,6 @@ SandboxReport Sandbox::run(const std::string& filepath, int timeout_ms) {
     for (size_t i = 0; i < dirs.size(); i++) collect_dir(dirs[i], before, seen);
     std::vector<std::string> reg_before = snapshot_registry();
     std::vector<std::string> proc_before = snapshot_processes();
-
-    bool do_launch = supported && !dry_run_;
 
     if (!supported) {
         r.verdict = "unsupported";
@@ -552,6 +620,13 @@ SandboxReport Sandbox::run(const std::string& filepath, int timeout_ms) {
     /* Score.  Unsupported keeps its verdict; everything else is scored. */
     score_report(r);
     if (!supported) r.verdict = "unsupported";
+
+    /* Remove the copy and anything the sample dropped in our work dir.  The
+       report above already captured the change set. */
+    if (!work.empty() && !base_dir_.empty()) {
+        size_t budget = 50000;
+        sb_remove_tree(work, base_dir_, 0, budget);
+    }
 
     SLOG_INFO("Sandbox: " + filepath + " -> " + r.verdict +
               " (score " + Str::itoa(r.risk_score) + ")");

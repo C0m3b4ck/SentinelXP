@@ -62,14 +62,32 @@ public:
     static bool exists(const std::string& path);
     static bool is_dir(const std::string& path);
     static bool is_file(const std::string& path);
+    static bool is_symlink(const std::string& path);
     static bool make_dir(const std::string& path);            /* recursive */
     static bool delete_file(const std::string& path);
     static bool move_file(const std::string& from, const std::string& to);
     static bool copy_file(const std::string& from, const std::string& to);
+    /* Replace `to` with `from` in one step where the OS allows it. Callers
+       must only pass files they own. */
+    static bool replace_file(const std::string& from, const std::string& to);
     static long long file_size(const std::string& path);
     static long long file_mtime(const std::string& path);
     static std::vector<std::string> list_dir(const std::string& path);
+    /* Recursive walk that never follows symlinks and is depth/entry bounded.
+       The overload takes an explicit entry budget (0 = built-in default), so
+       callers that only need a preview can keep the result set small. */
     static std::vector<std::string> list_dir_recursive(const std::string& path);
+    static std::vector<std::string> list_dir_recursive(const std::string& path,
+                                                       size_t max_entries);
+
+    /* ---- path safety helpers ----
+       normalize_path() is a lexical (no filesystem access) canonical form used
+       only for comparisons: absolute, '/'-separated, no "." or ".." segments.
+       is_within() is a parent/child containment test. is_sensitive_path()
+       identifies OS/user locations that must never be used as a delete root. */
+    static std::string normalize_path(const std::string& path);
+    static bool is_within(const std::string& path, const std::string& parent);
+    static bool is_sensitive_path(const std::string& path);
 };
 
 #endif /* SENTINEL_PLATFORM_H */

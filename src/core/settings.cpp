@@ -34,7 +34,7 @@ void Settings::set_defaults(AppState& state) {
     state.packet_inspector = true;
     state.download_prevention = false;
     state.port_fortifier = true;
-    state.auto_quarantine = true;
+    state.auto_quarantine = false;   /* destructive: opt-in only */
     state.scan_hidden_files = true;
     state.scan_archives = false;
     state.inspect_executables = true;
@@ -90,6 +90,7 @@ bool Settings::load(const std::string& path, AppState& state) {
         else if (key == "check_updates") state.check_updates = parse_bool(val);
         else if (key == "block_suspicious_countries") state.block_suspicious_countries = parse_bool(val);
         else if (key == "enable_blacklist") state.enable_blacklist = parse_bool(val);
+        else if (key == "current_panel") state.current_panel = parse_int(val);
     }
     f.close();
     return true;
@@ -132,6 +133,7 @@ bool Settings::save(const std::string& path, const AppState& state) {
     f << "start_with_windows=" << (state.start_with_windows ? "1" : "0") << "\n";
     f << "minimize_to_tray=" << (state.minimize_to_tray ? "1" : "0") << "\n";
     f << "check_updates=" << (state.check_updates ? "1" : "0") << "\n";
+    f << "current_panel=" << state.current_panel << "\n";
 
     f.close();
     return true;

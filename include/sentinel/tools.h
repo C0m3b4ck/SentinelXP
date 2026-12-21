@@ -19,13 +19,20 @@ public:
     void stop();
     bool is_running() const;
 
+    /* Default true: report what would change without writing anything. */
+    void set_dry_run(bool on);
+    bool dry_run() const;
+
 private:
     AppState& app_state;
     bool running;
     bool cancelled;
+    bool dry_run_;
+    std::string last_message_;
 
     bool wipe_jpeg_metadata(const std::string& filepath);
-    bool wipe_generic_metadata(const std::string& filepath);
+    void wipe_directory_impl(const std::string& dirpath, bool recursive,
+                             int depth, std::vector<MetadataResult>& results);
 };
 
 class TempCleaner {
@@ -37,12 +44,34 @@ public:
     std::vector<std::string> get_temp_files() const;
     std::string get_last_report() const;
 
+    /* Preview/cleanup tuning. Defaults: OS temp dirs, 24h minimum age. */
+    void set_min_age_seconds(long long seconds);
+    long long min_age_seconds() const;
+    void set_scan_dirs(const std::vector<std::string>& dirs);  /* empty = defaults */
+
+    /* get_temp_files() is a preview for humans/GUIs, so it never returns an
+       unbounded list.  Default 5000; 0 means "no extra limit" (the walk is
+       still depth/entry bounded).  preview_truncated() reports whether more
+       candidates existed than were returned. */
+    void set_max_preview_files(size_t max_files);
+    size_t max_preview_files() const;
+    bool preview_truncated() const;
+
 private:
     AppState& app_state;
     std::string last_report;
+    long long min_age_seconds_;
+    size_t max_preview_files_;
+    mutable bool preview_truncated_;
+    std::vector<std::string> scan_dirs_;
 
-    void remove_file(const std::string& path);
-    void scan_directory(const std::string& dir, std::vector<std::string>& files);
+    bool remove_file(const std::string& path);
+    bool is_old_enough(const std::string& path, long long now) const;
+    void resolve_dirs(std::vector<std::string>& dirs) const;
+    void scan_directory(const std::string& dir, std::vector<std::string>& files,
+                        size_t max_files, bool* truncated) const;
+    void collect_candidates(std::vector<std::string>& files, size_t max_files,
+                            bool* truncated) const;
 };
 
 class ExeInspector {

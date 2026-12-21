@@ -282,6 +282,17 @@ bool Platform::is_file(const std::string& path) {
 #endif
 }
 
+bool Platform::is_symlink(const std::string& path) {
+#ifdef _WIN32
+    DWORD a = GetFileAttributesA(path.c_str());
+    return (a != INVALID_FILE_ATTRIBUTES) &&
+           (a & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+#else
+    struct stat st;
+    return lstat(path.c_str(), &st) == 0 && S_ISLNK(st.st_mode);
+#endif
+}
+
 bool Platform::make_dir(const std::string& path) {
     if (path.empty()) return false;
     if (is_dir(path)) return true;
@@ -315,6 +326,15 @@ bool Platform::move_file(const std::string& from, const std::string& to) {
 #else
     if (rename(from.c_str(), to.c_str()) == 0) return true;
     return false;
+#endif
+}
+
+bool Platform::replace_file(const std::string& from, const std::string& to) {
+#ifdef _WIN32
+    return MoveFileExA(from.c_str(), to.c_str(),
+                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == TRUE;
+#else
+    return rename(from.c_str(), to.c_str()) == 0;
 #endif
 }
 
@@ -388,16 +408,200 @@ std::vector<std::string> Platform::list_dir(const std::string& path) {
     return out;
 }
 
-std::vector<std::string> Platform::list_dir_recursive(const std::string& path) {
-    std::vector<std::string> out;
-    std::vector<std::string> items = list_dir(path);
-    for (size_t i = 0; i < items.size(); i++) {
-        if (is_dir(items[i])) {
-            std::vector<std::string> sub = list_dir_recursive(items[i]);
-            out.insert(out.end(), sub.begin(), sub.end());
+/* ------------------------------------------------------------------ */
+/* path safety                                                         */
+/* ------------------------------------------------------------------ */
+
+#ifdef _WIN32
+namespace {
+
+/* Case-sensitive component test on an already-normalized path. */
+bool has_component(const std::string& p, const std::string& comp) {
+    size_t start = 0;
+    while (start <= p.size()) {
+        size_t end = p.find('/', start);
+        if (end == std::string::npos) end = p.size();
+        if (end > start && p.compare(start, end - start, comp) == 0) return true;
+        if (end == p.size()) break;
+        start = end + 1;
+    }
+    return false;
+}
+
+/* True when `a/b` appears as adjacent components in an already-lowercased path. */
+bool has_component_pair(const std::string& p, const char* a, const char* b) {
+    std::string needle = std::string("/") + a + "/" + b;
+    return p.find(needle) != std::string::npos;
+}
+
+}  /* namespace */
+#endif
+
+std::string Platform::normalize_path(const std::string& path) {
+    if (path.empty()) return std::string();
+
+    std::string p = path;
+    for (size_t i = 0; i < p.size(); i++)
+        if (p[i] == '\\') p[i] = '/';
+
+    std::string prefix;
+    bool absolute = false;
+#ifdef _WIN32
+    if (p.size() >= 2 && p[1] == ':') {
+        prefix = p.substr(0, 2);
+        absolute = true;
+        p = p.substr(2);
+    } else if (!p.empty() && p[0] == '/') {
+        absolute = true;
+    }
+#else
+    if (!p.empty() && p[0] == '/') absolute = true;
+#endif
+
+    if (!absolute) {
+        std::string base = cwd();
+        for (size_t i = 0; i < base.size(); i++)
+            if (base[i] == '\\') base[i] = '/';
+        if (!p.empty()) base += "/" + p;
+#ifdef _WIN32
+        if (base.size() >= 2 && base[1] == ':') {
+            prefix = base.substr(0, 2);
+            p = base.substr(2);
+        } else {
+            p = base;
+        }
+#else
+        p = base;
+#endif
+    }
+
+    std::vector<std::string> parts;
+    size_t start = 0;
+    while (start <= p.size()) {
+        size_t end = p.find('/', start);
+        if (end == std::string::npos) end = p.size();
+        std::string comp = p.substr(start, end - start);
+        if (!comp.empty() && comp != ".") {
+            if (comp == "..") {
+                if (!parts.empty()) parts.pop_back();
+            } else {
+                parts.push_back(comp);
+            }
+        }
+        if (end == p.size()) break;
+        start = end + 1;
+    }
+
+    std::string out = prefix;
+    out += "/";
+    for (size_t i = 0; i < parts.size(); i++) {
+        if (i) out += "/";
+        out += parts[i];
+    }
+    return out;
+}
+
+bool Platform::is_within(const std::string& path, const std::string& parent) {
+    std::string c = normalize_path(path);
+    std::string p = normalize_path(parent);
+    if (c.empty() || p.empty()) return false;
+#ifdef _WIN32
+    c = Str::lower(c);
+    p = Str::lower(p);
+#endif
+    if (c == p) return true;
+    if (p[p.size() - 1] != '/') p += '/';
+    if (c.size() <= p.size()) return false;
+    return c.compare(0, p.size(), p) == 0;
+}
+
+bool Platform::is_sensitive_path(const std::string& path) {
+    if (path.empty()) return true;
+    std::string p = normalize_path(path);
+    if (p.empty()) return true;
+
+#ifdef _WIN32
+    p = Str::lower(p);
+
+    /* Drive roots ("c:" / "c:/"). */
+    if (p.size() == 2 && p[1] == ':') return true;
+    if (p.size() == 3 && p[1] == ':' && p[2] == '/') return true;
+
+    if (has_component(p, "system volume information")) return true;
+    if (has_component(p, "$recycle.bin")) return true;
+    if (has_component(p, "recovery")) return true;
+    if (has_component(p, "program files")) return true;
+    if (has_component(p, "program files (x86)")) return true;
+    if (has_component(p, "programdata")) return true;
+    if (has_component(p, "documents and settings")) return true;
+    if (has_component(p, "users")) return true;
+
+    if (has_component(p, "windows") || has_component(p, "winnt")) {
+        /* The OS temp directory is an explicitly supported cache source. */
+        if (has_component_pair(p, "windows", "temp")) return false;
+        if (has_component_pair(p, "winnt", "temp")) return false;
+        return true;
+    }
+
+    std::string home = Str::lower(normalize_path(home_dir()));
+    return p == home;
+#else
+    static const char* kRoots[] = {
+        "/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64",
+        "/libx32", "/proc", "/root", "/sbin", "/sys", "/usr", "/var",
+        "/home", "/media", "/mnt", "/opt", "/srv", "/run", NULL
+    };
+    for (int i = 0; kRoots[i] != NULL; i++)
+        if (p == kRoots[i]) return true;
+
+    static const char* kPrefixes[] = {
+        "/bin/", "/boot/", "/dev/", "/etc/", "/lib/", "/lib32/", "/lib64/",
+        "/libx32/", "/proc/", "/root/", "/sbin/", "/sys/", "/usr/",
+        "/home/", "/media/", "/mnt/", "/opt/", "/srv/", "/run/",
+        "/var/lib/", "/var/log/", "/var/spool/", "/var/run/", "/var/lock/",
+        "/var/cache/", "/var/db/", "/var/backups/", "/var/mail/", "/var/www/",
+        NULL
+    };
+    for (int i = 0; kPrefixes[i] != NULL; i++) {
+        size_t n = strlen(kPrefixes[i]);
+        if (p.size() >= n && p.compare(0, n, kPrefixes[i]) == 0) return true;
+    }
+
+    /* The user's home directory itself must never be a delete root. Note
+       /var/tmp and /tmp are intentionally allowed: they are OS temp areas. */
+    return p == normalize_path(home_dir());
+#endif
+}
+
+namespace {
+
+/* Depth/entry bounded walk; skips symlinks so a link can never pull an
+   unrelated tree into a cleanup/snapshot operation. */
+void list_recursive_impl(const std::string& path, std::vector<std::string>& out,
+                         int depth, size_t& budget) {
+    if (depth > 64 || budget == 0) return;
+    std::vector<std::string> items = Platform::list_dir(path);
+    for (size_t i = 0; i < items.size() && budget > 0; i++) {
+        if (Platform::is_symlink(items[i])) continue;
+        if (Platform::is_dir(items[i])) {
+            list_recursive_impl(items[i], out, depth + 1, budget);
         } else {
             out.push_back(items[i]);
+            budget--;
         }
     }
+}
+
+}  /* namespace */
+
+std::vector<std::string> Platform::list_dir_recursive(const std::string& path) {
+    return list_dir_recursive(path, 0);
+}
+
+std::vector<std::string> Platform::list_dir_recursive(const std::string& path,
+                                                      size_t max_entries) {
+    std::vector<std::string> out;
+    size_t budget = (max_entries == 0) ? 200000 : max_entries;
+    list_recursive_impl(path, out, 0, budget);
     return out;
 }

@@ -13,7 +13,7 @@ TEST(app_state_defaults) {
     ASSERT_TRUE(state.packet_inspector);
     ASSERT_FALSE(state.download_prevention);
     ASSERT_TRUE(state.port_fortifier);
-    ASSERT_TRUE(state.auto_quarantine);
+    ASSERT_FALSE(state.auto_quarantine);
     ASSERT_TRUE(state.scan_hidden_files);
     ASSERT_FALSE(state.scan_archives);
     ASSERT_TRUE(state.inspect_executables);

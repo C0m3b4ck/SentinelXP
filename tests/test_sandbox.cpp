@@ -63,10 +63,12 @@ static bool vec_contains_suffix(const std::vector<std::string>& v, const std::st
 
 TEST(sandbox_defaults) {
     Sandbox sb;
-    ASSERT_FALSE(sb.dry_run());
+    ASSERT_TRUE(sb.dry_run());          /* safe default: never launches */
     ASSERT_TRUE(sb.timeout_ms() > 0);
     ASSERT_TRUE(sb.is_supported());
 
+    sb.set_dry_run(false);
+    ASSERT_FALSE(sb.dry_run());
     sb.set_dry_run(true);
     ASSERT_TRUE(sb.dry_run());
     sb.set_timeout_ms(1234);
@@ -118,10 +120,19 @@ TEST(sandbox_dry_run_report) {
     ASSERT_TRUE(sb.init(base));
     ASSERT_TRUE(Platform::is_dir(base));
 
-    sb.set_dry_run(true);
-    SandboxReport r = sb.run("/bin/true", 3000);
+    /* Use a real regular file: /bin/true is usually a symlink (usrmerge),
+       and the sandbox deliberately refuses symlink targets. */
+    std::string target = Platform::join(Platform::temp_dir(),
+                                        "sentinel_sb_true_" + Str::random_hex(4) + ".sh");
+    write_file(target, "#!/bin/sh\nexit 0\n");
+#ifndef _WIN32
+    chmod(target.c_str(), 0755);
+#endif
 
-    ASSERT_STREQ(r.filepath.c_str(), "/bin/true");
+    sb.set_dry_run(true);
+    SandboxReport r = sb.run(target, 3000);
+
+    ASSERT_STREQ(r.filepath.c_str(), target.c_str());
     ASSERT_FALSE(r.executed);           /* dry run never launches */
     ASSERT_FALSE(r.timed_out);
     ASSERT_EQ(r.exit_code, -1);
@@ -134,8 +145,56 @@ TEST(sandbox_dry_run_report) {
                 r.verdict == "malicious" || r.verdict == "unsupported" ||
                 r.verdict == "error");
 
+    Platform::delete_file(target);
     rmrf(base);
 }
+
+TEST(sandbox_dry_run_copies_nothing) {
+    Sandbox sb;
+    std::string base = make_tmpdir("dry_nocopy");
+    ASSERT_TRUE(sb.init(base));
+
+    std::string target = Platform::join(Platform::temp_dir(),
+                                        "sentinel_sb_target_" + Str::random_hex(4) + ".sh");
+    write_file(target, "#!/bin/sh\ntouch should_not_exist\n");
+#ifndef _WIN32
+    chmod(target.c_str(), 0755);
+#endif
+
+    /* No set_dry_run(false): must stay a preview. */
+    SandboxReport r = sb.run(target, 1000);
+    ASSERT_FALSE(r.executed);
+
+    /* The target is untouched and the sandbox holds no copied file. */
+    ASSERT_TRUE(Platform::exists(target));
+    ASSERT_TRUE(Platform::list_dir_recursive(base).empty());
+
+    Platform::delete_file(target);
+    rmrf(base);
+}
+
+#ifndef _WIN32
+TEST(sandbox_rejects_symlink_target) {
+    Sandbox sb;
+    std::string base = make_tmpdir("link");
+    ASSERT_TRUE(sb.init(base));
+
+    std::string real = Platform::join(Platform::temp_dir(),
+                                      "sentinel_sb_real_" + Str::random_hex(4) + ".sh");
+    std::string link = Platform::join(Platform::temp_dir(),
+                                      "sentinel_sb_link_" + Str::random_hex(4) + ".sh");
+    write_file(real, "#!/bin/sh\ntrue\n");
+    ASSERT_EQ(0, symlink(real.c_str(), link.c_str()));
+
+    SandboxReport r = sb.run(link, 1000);
+    ASSERT_FALSE(r.executed);
+    ASSERT_STREQ(r.verdict.c_str(), "error");
+
+    Platform::delete_file(link);
+    Platform::delete_file(real);
+    rmrf(base);
+}
+#endif
 
 TEST(sandbox_missing_target) {
     Sandbox sb;

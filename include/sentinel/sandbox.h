@@ -27,6 +27,12 @@
  *   working dir first and the copy is executed there.  On Windows the child is
  *   created suspended, confined to a Job Object with KILL_ON_JOB_CLOSE and a
  *   process-memory cap, then terminated with the job on timeout/exit.
+ *
+ *   Dry-run is the DEFAULT.  A caller must explicitly call set_dry_run(false)
+ *   before anything is launched.  In dry-run mode the target is not copied and
+ *   nothing is executed; run() only validates the target and returns a report.
+ *   Every launch uses a fresh, uniquely named work directory below the base
+ *   directory, and that directory is removed again afterwards.
  */
 
 struct SandboxEvent {
@@ -75,7 +81,8 @@ public:
     bool is_supported() const;
     void set_timeout_ms(int ms);
     int timeout_ms() const;
-    void set_dry_run(bool on);   /* if true, do not actually launch the program */
+    /* Default true: validate + report only, never copy or launch the target. */
+    void set_dry_run(bool on);
     bool dry_run() const;
     void set_watch_dirs(const std::vector<std::string>& dirs);
 

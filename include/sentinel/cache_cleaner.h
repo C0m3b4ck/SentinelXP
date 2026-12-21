@@ -28,6 +28,7 @@
 struct CacheItem {
     std::string path;
     std::string source;   /* "ie_cache","user_temp","windows_temp","thumbnails","extra" */
+    std::string root;     /* source directory this item was enumerated under */
     long long bytes;      /* file size in bytes, 0 if unknown */
     bool will_delete;     /* set by analyze()/clean() for qualifying items */
     bool deleted;         /* set by clean() */
@@ -54,7 +55,7 @@ public:
     void set_clean_windows_temp(bool on);  /* default false */
     void set_clean_thumbnails(bool on);    /* default false */
     void set_min_age_days(int days);       /* only files older than this qualify; 0 = any age; default 1 */
-    void add_extra_dir(const std::string& path);  /* extra source to clean */
+    bool add_extra_dir(const std::string& path);  /* extra source; false = rejected as unsafe */
     void clear_extra_dirs();
 
     CacheCleanReport analyze() const;      /* enumerate + qualify; NEVER deletes */

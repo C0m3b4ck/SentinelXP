@@ -11,6 +11,11 @@ struct ScanResult {
     bool is_threat;
     std::string threat_name;
     std::string action_taken;
+    /* True for fuzzy/heuristic matches.  Such results may be shown to the
+       user but must never be auto-quarantined. */
+    bool low_confidence;
+
+    ScanResult() : is_threat(false), low_confidence(false) {}
 };
 
 struct QuarantineEntry {

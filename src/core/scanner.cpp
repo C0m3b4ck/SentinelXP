@@ -1,4 +1,5 @@
 #include "sentinel/scanner.h"
+#include "sentinel/quarantine.h"
 #include "sentinel/compat.h"
 #include <fstream>
 #include <sstream>
@@ -94,6 +95,7 @@ bool Scanner::check_file(const std::string& filepath, ScanResult& result) {
     result.is_threat = false;
     result.threat_name = "";
     result.action_taken = "";
+    result.low_confidence = false;
 
     std::string sha256 = HashDatabase::compute_sha256_file(filepath);
     if (sha256.empty()) return false;
@@ -125,6 +127,7 @@ bool Scanner::check_file(const std::string& filepath, ScanResult& result) {
             result.is_threat = true;
             result.threat_name = fuzzy_results[0].name + " (fuzzy match)";
             result.action_taken = "Detected by fuzzy hash (low confidence)";
+            result.low_confidence = true;
             return true;
         }
     }
@@ -137,6 +140,7 @@ bool Scanner::check_file(const std::string& filepath, ScanResult& result) {
             result.is_threat = true;
             result.threat_name = "Suspicious non-standard binary";
             result.action_taken = "Flagged by heuristic analysis (manual review recommended)";
+            result.low_confidence = true;
             return true;
         }
     }
@@ -201,57 +205,19 @@ void Scanner::process_file(const std::string& filepath) {
         app_state.threats_found++;
         app_state.scan_results.push_back(result);
 
-        if (app_state.auto_quarantine) {
+        /* Never move a file based on a fuzzy/heuristic guess.  Auto-quarantine
+           is also opt-in (AppState default is false). */
+        if (app_state.auto_quarantine && !result.low_confidence) {
             quarantine_file(filepath, result.threat_name);
         }
     }
 }
 
 void Scanner::quarantine_file(const std::string& filepath, const std::string& threat_name) {
-#ifdef _WIN32
-    char temp_path[MAX_PATH];
-    GetTempPathA(MAX_PATH, temp_path);
-    std::string quarantine_path = std::string(temp_path) + "SentinelXP_Quarantine\\";
-
-    CreateDirectoryA(quarantine_path.c_str(), NULL);
-
-    std::string filename = filepath;
-    size_t pos = filename.find_last_of("\\/");
-    if (pos != std::string::npos)
-        filename = filename.substr(pos + 1);
-
-    quarantine_path += filename + ".quarantine";
-
-    if (MoveFileA(filepath.c_str(), quarantine_path.c_str())) {
-        QuarantineEntry entry;
-        entry.original_path = filepath;
-        entry.quarantine_path = quarantine_path;
-        entry.hash = HashDatabase::compute_sha256_file(quarantine_path);
-        entry.threat_name = threat_name;
-        app_state.quarantine_entries.push_back(entry);
-        app_state.files_quarantined++;
-    }
-#else
-    std::string quarantine_path = app_state.quarantine_dir;
-    mkdir(quarantine_path.c_str(), 0755);
-
-    std::string filename = filepath;
-    size_t pos = filename.find_last_of("/");
-    if (pos != std::string::npos)
-        filename = filename.substr(pos + 1);
-
-    quarantine_path += filename + ".quarantine";
-
-    if (rename(filepath.c_str(), quarantine_path.c_str()) == 0) {
-        QuarantineEntry entry;
-        entry.original_path = filepath;
-        entry.quarantine_path = quarantine_path;
-        entry.hash = HashDatabase::compute_sha256_file(quarantine_path);
-        entry.threat_name = threat_name;
-        app_state.quarantine_entries.push_back(entry);
-        app_state.files_quarantined++;
-    }
-#endif
+    /* Single implementation lives in QuarantineManager: unique safe names,
+       no-clobber moves, containment checks and an atomic index write. */
+    QuarantineManager manager(app_state);
+    manager.quarantine_file(filepath, threat_name);
 }
 
 void Scanner::log_result(const ScanResult& result) {

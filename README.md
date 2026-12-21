@@ -22,6 +22,12 @@ As of now, there are no more contributors than the original author.
 # Disclaimer!!!
 **We are not viable for any damages you sustain due to malware or this program. However, we will try to help you recover and fix any problems you encounter.**
 **The best antivirus is staying vigilant with what you do on the internet and your device, especially with what you download.**
+# Using the engine from a GUI
+The command-line tool and any GUI use the same `SentinelEngine` API. See
+[docs/gui-integration.md](docs/gui-integration.md) for the command-to-API map,
+lifecycle/threading rules, data structures and the safe preview/confirm/apply
+patterns for destructive operations.
+
 # How to use
   **Portable version**
   Just unpack the compressed archive, then run SentinelXP[versionhere].exe from the <b>unpacked archive</b>.

@@ -1,12 +1,15 @@
 #include "sentinel/tools.h"
 #include "sentinel/hash_db.h"
 #include "sentinel/compat.h"
+#include "sentinel/platform.h"
+#include "sentinel/util.h"
 #include <fstream>
 #include <sstream>
 #include <cstring>
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
+#include <string>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -32,150 +35,202 @@ static std::string tools_timestamp() {
     return std::string(buf);
 }
 
-MetadataWiper::MetadataWiper(AppState& state)
-    : app_state(state), running(false), cancelled(false) {
+static bool is_regular_nofollow(const std::string& path) {
+    return Platform::is_file(path) && !Platform::is_symlink(path);
 }
 
+MetadataWiper::MetadataWiper(AppState& state)
+    : app_state(state), running(false), cancelled(false), dry_run_(true) {
+}
+
+void MetadataWiper::set_dry_run(bool on) { dry_run_ = on; }
+bool MetadataWiper::dry_run() const { return dry_run_; }
+
+/*
+ * Rewrite a JPEG while preserving every structural segment needed to decode
+ * the image: DQT, DHT, SOFn, DRI, SOS and the entropy-coded scan data are
+ * copied verbatim. Only APP1..APP15 (EXIF/XMP/IPTC/...) and COM comments are
+ * removed. APP0 (JFIF) is kept for maximum viewer compatibility.
+ *
+ * The replacement is written to a sibling temp file and swapped in with an
+ * atomic-ish rename, so a failure part-way can never truncate the original.
+ */
 bool MetadataWiper::wipe_jpeg_metadata(const std::string& filepath) {
-    FILE* f = fopen(filepath.c_str(), "rb");
-    if (!f) return false;
+    const long kMaxJpegBytes = 64L * 1024L * 1024L;
 
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-
-    if (size < 4) { fclose(f); return false; }
-
-    unsigned char header[4];
-    size_t got = fread(header, 1, 4, f);
-    (void)got;
-    fseek(f, 0, SEEK_SET);
-
-    if (header[0] != 0xFF || header[1] != 0xD8) {
-        fclose(f);
+    if (!is_regular_nofollow(filepath)) {
+        last_message_ = "skipped: not a regular file (or is a symlink)";
         return false;
     }
 
-    std::vector<unsigned char> data(size);
-    size_t got2 = fread(&data[0], 1, size, f);
-    (void)got2;
+    FILE* f = fopen(filepath.c_str(), "rb");
+    if (!f) {
+        last_message_ = "failed: cannot open file";
+        return false;
+    }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); last_message_ = "failed: cannot seek"; return false; }
+    long size = ftell(f);
+    if (size < 4 || size > kMaxJpegBytes) {
+        fclose(f);
+        last_message_ = (size < 4) ? "skipped: file too small"
+                                   : "skipped: file too large";
+        return false;
+    }
+    if (fseek(f, 0, SEEK_SET) != 0) { fclose(f); last_message_ = "failed: cannot seek"; return false; }
+
+    std::vector<unsigned char> data((size_t)size);
+    size_t got = fread(&data[0], 1, (size_t)size, f);
     fclose(f);
+    if (got != (size_t)size) {
+        last_message_ = "failed: short read";
+        return false;
+    }
+
+    if (data[0] != 0xFF || data[1] != 0xD8) {
+        last_message_ = "skipped: not a JPEG file";
+        return false;
+    }
 
     std::vector<unsigned char> clean;
     clean.push_back(0xFF);
     clean.push_back(0xD8);
-    clean.push_back(0xFF);
-    clean.push_back(0xE0);
 
-    size_t i = 4;
-    while (i < data.size() - 1) {
-        if (data[i] == 0xFF) {
-            unsigned char marker = data[i + 1];
-            if (marker == 0xE1 || marker == 0xFE || marker == 0xDB ||
-                marker == 0xC0 || marker == 0xC4 || marker == 0xDD) {
-                if (i + 3 < data.size()) {
-                    unsigned short seg_len = (data[i + 2] << 8) | data[i + 3];
-                    i += 2 + seg_len;
-                    continue;
-                }
-            }
-            clean.push_back(data[i]);
-            clean.push_back(data[i + 1]);
-            i += 2;
-        } else {
-            clean.push_back(data[i]);
-            i++;
+    bool removed = false;
+    bool terminated = false;
+    bool ok = true;
+    size_t pos = 2;
+
+    while (pos < data.size()) {
+        if (data[pos] != 0xFF) { ok = false; break; }
+        size_t ff_start = pos;
+        while (pos < data.size() && data[pos] == 0xFF) pos++;
+        if (pos >= data.size()) { ok = false; break; }
+
+        unsigned char marker = data[pos];
+        pos++;   /* now at the first byte after the marker */
+
+        if (marker == 0xD9) {  /* EOI: preserve it and anything after it */
+            clean.insert(clean.end(), data.begin() + ff_start, data.end());
+            terminated = true;
+            break;
         }
+        if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+            /* Standalone marker, no length field. */
+            clean.push_back(0xFF);
+            clean.push_back(marker);
+            continue;
+        }
+        if (pos + 2 > data.size()) { ok = false; break; }
+
+        unsigned short seg_len =
+            (unsigned short)(((unsigned)data[pos] << 8) | data[pos + 1]);
+        if (seg_len < 2 || pos + seg_len > data.size()) { ok = false; break; }
+
+        if (marker == 0xDA) {  /* SOS: scan data follows verbatim */
+            clean.insert(clean.end(), data.begin() + ff_start, data.end());
+            terminated = true;
+            break;
+        }
+
+        bool drop = (marker >= 0xE1 && marker <= 0xEF) || marker == 0xFE;
+        if (drop) {
+            removed = true;
+        } else {
+            clean.push_back(0xFF);
+            clean.push_back(marker);
+            clean.insert(clean.end(), data.begin() + pos,
+                         data.begin() + pos + seg_len);
+        }
+        pos += seg_len;
     }
 
-    f = fopen(filepath.c_str(), "wb");
-    if (!f) return false;
-    fwrite(&clean[0], 1, clean.size(), f);
-    fclose(f);
-    return true;
-}
+    if (!ok || !terminated) {
+        last_message_ = "refused: malformed JPEG (file left unchanged)";
+        return false;
+    }
+    if (!removed) {
+        last_message_ = "no removable metadata found";
+        return true;
+    }
+    if (dry_run_) {
+        last_message_ = "would remove JPEG metadata (dry-run; nothing written)";
+        return true;
+    }
 
-bool MetadataWiper::wipe_generic_metadata(const std::string& filepath) {
-    return wipe_jpeg_metadata(filepath);
+    std::string tmp = filepath + ".sentinel-tmp-" + Str::random_hex(4);
+    FILE* out = fopen(tmp.c_str(), "wb");
+    if (!out) {
+        last_message_ = "failed: cannot create temporary file";
+        return false;
+    }
+    size_t written = fwrite(&clean[0], 1, clean.size(), out);
+    int closed = fclose(out);
+    if (written != clean.size() || closed != 0) {
+        std::remove(tmp.c_str());
+        last_message_ = "failed: cannot write temporary file (original untouched)";
+        return false;
+    }
+
+#ifndef _WIN32
+    struct stat st;
+    if (stat(filepath.c_str(), &st) == 0)
+        chmod(tmp.c_str(), st.st_mode & 07777);
+#endif
+
+    if (!Platform::replace_file(tmp, filepath)) {
+        std::remove(tmp.c_str());
+        last_message_ = "failed: cannot replace original (original untouched)";
+        return false;
+    }
+
+    last_message_ = "metadata removed";
+    return true;
 }
 
 MetadataResult MetadataWiper::wipe_file(const std::string& filepath) {
     MetadataResult result;
     result.filepath = filepath;
     result.success = false;
+    last_message_.clear();
 
-    size_t len = filepath.length();
-    if (len >= 4) {
-        std::string ext = filepath.substr(len - 4);
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-
-        if (ext == ".jpg" || ext == ".jpeg") {
-            result.success = wipe_jpeg_metadata(filepath);
-        } else {
-            result.success = wipe_generic_metadata(filepath);
-        }
-    } else {
-        result.success = wipe_generic_metadata(filepath);
+    std::string ext = Str::lower(Platform::extension(filepath));
+    if (ext != ".jpg" && ext != ".jpeg") {
+        last_message_ = "skipped: metadata wiping is only supported for .jpg/.jpeg";
+        result.message = last_message_;
+        return result;
     }
 
-    result.message = result.success ? "Metadata wiped" : "Failed to wipe metadata";
+    result.success = wipe_jpeg_metadata(filepath);
+    result.message = last_message_.empty()
+        ? (result.success ? "Metadata wiped" : "Failed to wipe metadata")
+        : last_message_;
     return result;
 }
 
-std::vector<MetadataResult> MetadataWiper::wipe_directory(const std::string& dirpath, bool recursive) {
+void MetadataWiper::wipe_directory_impl(const std::string& dirpath, bool recursive,
+                                        int depth, std::vector<MetadataResult>& results) {
+    if (depth > 64 || cancelled) return;
+
+    std::vector<std::string> items = Platform::list_dir(dirpath);
+    for (size_t i = 0; i < items.size(); i++) {
+        if (cancelled) return;
+        if (Platform::is_symlink(items[i])) continue;
+
+        if (Platform::is_dir(items[i])) {
+            if (recursive) wipe_directory_impl(items[i], true, depth + 1, results);
+        } else if (Platform::is_file(items[i])) {
+            results.push_back(wipe_file(items[i]));
+        }
+    }
+}
+
+std::vector<MetadataResult> MetadataWiper::wipe_directory(const std::string& dirpath,
+                                                          bool recursive) {
     std::vector<MetadataResult> results;
     running = true;
     cancelled = false;
-
-#ifdef _WIN32
-    WIN32_FIND_DATAA findData;
-    std::string search = dirpath + "\\*";
-    HANDLE hFind = FindFirstFileA(search.c_str(), &findData);
-
-    if (hFind != INVALID_HANDLE_VALUE) {
-        do {
-            if (cancelled) break;
-            std::string name = findData.cFileName;
-            if (name == "." || name == "..") continue;
-            std::string full = dirpath + "\\" + name;
-
-            if (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                if (recursive) {
-                    std::vector<MetadataResult> sub = wipe_directory(full, true);
-                    results.insert(results.end(), sub.begin(), sub.end());
-                }
-            } else {
-                results.push_back(wipe_file(full));
-            }
-        } while (FindNextFileA(hFind, &findData));
-        FindClose(hFind);
-    }
-#else
-    DIR* dir = opendir(dirpath.c_str());
-    if (dir) {
-        struct dirent* entry;
-        while ((entry = readdir(dir)) != NULL) {
-            if (cancelled) break;
-            std::string name = entry->d_name;
-            if (name == "." || name == "..") continue;
-            std::string full = dirpath + "/" + name;
-
-            struct stat st;
-            if (stat(full.c_str(), &st) != 0) continue;
-
-            if (S_ISDIR(st.st_mode)) {
-                if (recursive) {
-                    std::vector<MetadataResult> sub = wipe_directory(full, true);
-                    results.insert(results.end(), sub.begin(), sub.end());
-                }
-            } else if (S_ISREG(st.st_mode)) {
-                results.push_back(wipe_file(full));
-            }
-        }
-        closedir(dir);
-    }
-#endif
-
+    if (Platform::is_dir(dirpath) && !Platform::is_symlink(dirpath))
+        wipe_directory_impl(dirpath, recursive, 0, results);
     running = false;
     return results;
 }
@@ -183,119 +238,192 @@ std::vector<MetadataResult> MetadataWiper::wipe_directory(const std::string& dir
 void MetadataWiper::stop() { cancelled = true; }
 bool MetadataWiper::is_running() const { return running; }
 
-TempCleaner::TempCleaner(AppState& state) : app_state(state) {}
+TempCleaner::TempCleaner(AppState& state)
+    : app_state(state), min_age_seconds_(24LL * 60LL * 60LL),
+      max_preview_files_(5000), preview_truncated_(false) {
+}
 
-void TempCleaner::remove_file(const std::string& path) {
+void TempCleaner::set_min_age_seconds(long long seconds) {
+    min_age_seconds_ = (seconds < 0) ? 0 : seconds;
+}
+
+long long TempCleaner::min_age_seconds() const { return min_age_seconds_; }
+
+void TempCleaner::set_scan_dirs(const std::vector<std::string>& dirs) {
+    scan_dirs_ = dirs;
+}
+
+void TempCleaner::set_max_preview_files(size_t max_files) {
+    max_preview_files_ = max_files;
+}
+
+size_t TempCleaner::max_preview_files() const { return max_preview_files_; }
+
+bool TempCleaner::preview_truncated() const { return preview_truncated_; }
+
+bool TempCleaner::remove_file(const std::string& path) {
 #ifdef _WIN32
-    DeleteFileA(path.c_str());
+    return DeleteFileA(path.c_str()) == TRUE;
 #else
-    unlink(path.c_str());
+    return unlink(path.c_str()) == 0;
 #endif
 }
 
-void TempCleaner::scan_directory(const std::string& dir, std::vector<std::string>& files) {
+bool TempCleaner::is_old_enough(const std::string& path, long long now) const {
+    if (min_age_seconds_ <= 0) return true;
+    long long mtime = Platform::file_mtime(path);
+    if (mtime <= 0) return false;                 /* unknown age: skip */
+    return (now - mtime) >= min_age_seconds_;
+}
+
+void TempCleaner::resolve_dirs(std::vector<std::string>& dirs) const {
+    if (!scan_dirs_.empty()) {
+        dirs = scan_dirs_;
+        return;
+    }
+    /* Default OS temp areas only. ~/.cache is a cache, not user documents. */
 #ifdef _WIN32
-    WIN32_FIND_DATAA findData;
-    std::string search = dir + "\\*";
-    HANDLE hFind = FindFirstFileA(search.c_str(), &findData);
-    if (hFind != INVALID_HANDLE_VALUE) {
-        do {
-            std::string name = findData.cFileName;
-            if (name == "." || name == "..") continue;
-            std::string full = dir + "\\" + name;
-            if (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                scan_directory(full, files);
-            } else {
-                files.push_back(full);
-            }
-        } while (FindNextFileA(hFind, &findData));
-        FindClose(hFind);
-    }
+    char temp[MAX_PATH];
+    if (GetTempPathA(MAX_PATH, temp)) dirs.push_back(std::string(temp));
+    char windir[MAX_PATH];
+    if (GetWindowsDirectoryA(windir, MAX_PATH))
+        dirs.push_back(std::string(windir) + "\\Temp");
 #else
-    DIR* d = opendir(dir.c_str());
-    if (d) {
-        struct dirent* entry;
-        while ((entry = readdir(d)) != NULL) {
-            std::string name = entry->d_name;
-            if (name == "." || name == "..") continue;
-            std::string full = dir + "/" + name;
-            struct stat st;
-            if (stat(full.c_str(), &st) != 0) continue;
-            if (S_ISDIR(st.st_mode)) scan_directory(full, files);
-            else if (S_ISREG(st.st_mode)) files.push_back(full);
-        }
-        closedir(d);
-    }
+    dirs.push_back("/tmp");
+    dirs.push_back("/var/tmp");
+    const char* home = getenv("HOME");
+    if (home) dirs.push_back(std::string(home) + "/.cache");
 #endif
+}
+
+/*
+ * Walk one directory and append at most `max_files` regular files (0 = no
+ * extra limit).  When the walk hit its budget we know more entries existed, so
+ * `*truncated` is set.  Symlinks are skipped and every entry must remain
+ * lexically inside the scan root.
+ */
+void TempCleaner::scan_directory(const std::string& dir,
+                                 std::vector<std::string>& files,
+                                 size_t max_files, bool* truncated) const {
+    if (dir.empty() || Platform::is_symlink(dir) || !Platform::is_dir(dir)) return;
+
+    size_t remaining = 0;
+    if (max_files != 0) {
+        if (files.size() >= max_files) {
+            if (truncated) *truncated = true;
+            return;
+        }
+        remaining = max_files - files.size();
+    }
+
+    /* Ask for one extra entry so "exactly fits" is not reported as truncated. */
+    size_t budget = (max_files == 0) ? 0 : remaining + 1;
+    std::vector<std::string> entries = Platform::list_dir_recursive(dir, budget);
+
+    for (size_t i = 0; i < entries.size(); i++) {
+        if (Platform::is_symlink(entries[i])) continue;
+        if (!Platform::is_within(entries[i], dir)) continue;
+        if (!Platform::is_file(entries[i])) continue;
+        if (max_files != 0 && files.size() >= max_files) {
+            if (truncated) *truncated = true;
+            break;
+        }
+        files.push_back(entries[i]);
+    }
+
+    if (max_files != 0 && entries.size() >= budget) {
+        if (truncated) *truncated = true;
+    }
+}
+
+void TempCleaner::collect_candidates(std::vector<std::string>& files,
+                                     size_t max_files, bool* truncated) const {
+    if (truncated) *truncated = false;
+
+    std::vector<std::string> dirs;
+    resolve_dirs(dirs);
+
+    const long long now = (long long)time(NULL);
+
+    for (size_t i = 0; i < dirs.size(); i++) {
+        /* Custom dirs get the same sensitive-location screen as cache extras. */
+        if (!scan_dirs_.empty() && Platform::is_sensitive_path(dirs[i])) continue;
+
+        size_t remaining = 0;
+        if (max_files != 0) {
+            if (files.size() >= max_files) {
+                if (truncated) *truncated = true;
+                break;
+            }
+            remaining = max_files - files.size();
+        }
+
+        std::vector<std::string> found;
+        scan_directory(dirs[i], found, remaining, truncated);
+        for (size_t j = 0; j < found.size(); j++) {
+            if (!is_old_enough(found[j], now)) continue;
+            if (max_files != 0 && files.size() >= max_files) {
+                if (truncated) *truncated = true;
+                break;
+            }
+            files.push_back(found[j]);
+        }
+    }
 }
 
 int TempCleaner::clean_temp_files() {
-    std::vector<std::string> files;
-    std::vector<std::string> temp_dirs;
+    /* Delete per directory instead of accumulating every path in memory, so a
+       huge temp tree cannot turn cleanup into a large allocation. */
+    std::vector<std::string> dirs;
+    resolve_dirs(dirs);
 
-#ifdef _WIN32
-    char temp[MAX_PATH];
-    if (GetTempPathA(MAX_PATH, temp))
-        temp_dirs.push_back(std::string(temp));
-
-    char win_temp[MAX_PATH];
-    if (GetWindowsDirectoryA(win_temp, MAX_PATH))
-        temp_dirs.push_back(std::string(win_temp) + "\\Temp");
-#else
-    temp_dirs.push_back("/tmp");
-    temp_dirs.push_back("/var/tmp");
-    const char* home = getenv("HOME");
-    if (home) temp_dirs.push_back(std::string(home) + "/.cache");
-#endif
-
-    for (size_t i = 0; i < temp_dirs.size(); i++) {
-        scan_directory(temp_dirs[i], files);
-    }
-
+    const long long now = (long long)time(NULL);
     int cleaned = 0;
-    for (size_t i = 0; i < files.size(); i++) {
-        remove_file(files[i]);
-        cleaned++;
+
+    for (size_t i = 0; i < dirs.size(); i++) {
+        if (!scan_dirs_.empty() && Platform::is_sensitive_path(dirs[i])) continue;
+
+        std::vector<std::string> found;
+        scan_directory(dirs[i], found, 0, NULL);
+        for (size_t j = 0; j < found.size(); j++) {
+            if (!is_old_enough(found[j], now)) continue;
+            if (Platform::is_symlink(found[j])) continue;
+            if (remove_file(found[j])) cleaned++;
+        }
     }
 
-    last_report = "Cleaned " + std::string(1, '0' + cleaned) + " temp files at " + tools_timestamp();
+    last_report = "Cleaned " + Str::itoa((long)cleaned) + " temp file(s) at " +
+                  tools_timestamp();
     return cleaned;
 }
 
 int TempCleaner::clean_browser_cache() {
-    int cleaned = 0;
+    std::vector<std::string> dirs;
 #ifdef _WIN32
     char appdata[MAX_PATH];
     if (compat_SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, appdata) == S_OK) {
-        std::string chrome_cache = std::string(appdata) + "\\Google\\Chrome\\User Data\\Default\\Cache";
-        std::vector<std::string> files;
-        scan_directory(chrome_cache, files);
-        for (size_t i = 0; i < files.size(); i++) {
-            remove_file(files[i]);
-            cleaned++;
-        }
-
-        std::string ff_cache = std::string(appdata) + "\\Mozilla\\Firefox\\Profiles";
-        scan_directory(ff_cache, files);
-        for (size_t i = 0; i < files.size(); i++) {
-            remove_file(files[i]);
-            cleaned++;
-        }
+        dirs.push_back(std::string(appdata) +
+                       "\\Google\\Chrome\\User Data\\Default\\Cache");
+        dirs.push_back(std::string(appdata) + "\\Mozilla\\Firefox\\Profiles");
     }
 #else
     const char* home = getenv("HOME");
     if (home) {
-        std::vector<std::string> files;
-        scan_directory(std::string(home) + "/.cache/google-chrome", files);
-        scan_directory(std::string(home) + "/.cache/mozilla", files);
-        for (size_t i = 0; i < files.size(); i++) {
-            remove_file(files[i]);
-            cleaned++;
-        }
+        dirs.push_back(std::string(home) + "/.cache/google-chrome");
+        dirs.push_back(std::string(home) + "/.cache/mozilla");
     }
 #endif
 
-    last_report = "Cleaned " + std::string(1, '0' + cleaned) + " browser cache files";
+    int cleaned = 0;
+    for (size_t i = 0; i < dirs.size(); i++) {
+        std::vector<std::string> files;
+        scan_directory(dirs[i], files, 0, 0);
+        for (size_t j = 0; j < files.size(); j++) {
+            if (remove_file(files[j])) cleaned++;
+        }
+    }
+
+    last_report = "Cleaned " + Str::itoa((long)cleaned) + " browser cache files";
     return cleaned;
 }
 
@@ -305,29 +433,25 @@ int TempCleaner::clean_recent_files() {
     char recent[MAX_PATH];
     if (compat_SHGetFolderPathA(NULL, CSIDL_RECENT, NULL, 0, recent) == S_OK) {
         std::vector<std::string> files;
-        scan_directory(std::string(recent), files);
+        scan_directory(std::string(recent), files, 0, 0);
         for (size_t i = 0; i < files.size(); i++) {
-            remove_file(files[i]);
-            cleaned++;
+            if (remove_file(files[i])) cleaned++;
         }
     }
 #else
     const char* home = getenv("HOME");
     if (home) {
-        std::vector<std::string> files;
-        scan_directory(std::string(home) + "/.local/share/recently-used.xbel", files);
-        for (size_t i = 0; i < files.size(); i++) {
-            remove_file(files[i]);
-            cleaned++;
-        }
+        std::string xbel = std::string(home) + "/.local/share/recently-used.xbel";
+        if (is_regular_nofollow(xbel) && remove_file(xbel)) cleaned++;
     }
 #endif
-    last_report = "Cleaned " + std::string(1, '0' + cleaned) + " recent file entries";
+    last_report = "Cleaned " + Str::itoa((long)cleaned) + " recent file entries";
     return cleaned;
 }
 
 std::vector<std::string> TempCleaner::get_temp_files() const {
     std::vector<std::string> files;
+    collect_candidates(files, max_preview_files_, &preview_truncated_);
     return files;
 }
 
@@ -436,27 +560,35 @@ ActivityWiper::ActivityWiper(AppState& state) : app_state(state) {}
 bool ActivityWiper::clear_recent_documents() {
 #ifdef _WIN32
     char recent[MAX_PATH];
-    if (compat_SHGetFolderPathA(NULL, CSIDL_RECENT, NULL, 0, recent) != S_OK) return false;
+    if (compat_SHGetFolderPathA(NULL, CSIDL_RECENT, NULL, 0, recent) != S_OK)
+        return false;
 
-    WIN32_FIND_DATAA findData;
-    std::string search = std::string(recent) + "\\*";
-    HANDLE hFind = FindFirstFileA(search.c_str(), &findData);
-    if (hFind == INVALID_HANDLE_VALUE) return false;
-
+    std::string root(recent);
     int count = 0;
-    do {
-        std::string name = findData.cFileName;
-        if (name == "." || name == "..") continue;
-        std::string full = std::string(recent) + "\\" + name;
-        DeleteFileA(full.c_str());
-        count++;
-    } while (FindNextFileA(hFind, &findData));
-    FindClose(hFind);
+    std::vector<std::string> items = Platform::list_dir(root);
+    for (size_t i = 0; i < items.size(); i++) {
+        if (Platform::is_symlink(items[i])) continue;
+        if (!Platform::is_file(items[i])) continue;      /* never touch dirs */
+        if (!Platform::is_within(items[i], root)) continue;
+        if (Platform::extension(items[i]) != ".lnk") continue;  /* shortcuts only */
+        if (Platform::delete_file(items[i])) count++;
+    }
 
-    last_report = "Cleared " + std::string(1, '0' + count) + " recent documents";
+    last_report = "Cleared " + Str::itoa((long)count) + " recent shortcut(s)";
     return true;
 #else
-    last_report = "Recent documents cleared (Linux)";
+    const char* home = getenv("HOME");
+    if (!home) {
+        last_report = "Recent documents: HOME is not set";
+        return false;
+    }
+    std::string xbel = std::string(home) + "/.local/share/recently-used.xbel";
+    int count = 0;
+    if (Platform::is_file(xbel) && !Platform::is_symlink(xbel) &&
+        Platform::delete_file(xbel)) {
+        count = 1;
+    }
+    last_report = "Cleared " + Str::itoa((long)count) + " recent-document file(s)";
     return true;
 #endif
 }
@@ -464,27 +596,20 @@ bool ActivityWiper::clear_recent_documents() {
 bool ActivityWiper::clear_prefetch() {
 #ifdef _WIN32
     char windir[MAX_PATH];
-    GetWindowsDirectoryA(windir, MAX_PATH);
+    if (!GetWindowsDirectoryA(windir, MAX_PATH)) return false;
     std::string prefetch = std::string(windir) + "\\Prefetch";
 
-    WIN32_FIND_DATAA findData;
-    std::string search = prefetch + "\\*";
-    HANDLE hFind = FindFirstFileA(search.c_str(), &findData);
-    if (hFind == INVALID_HANDLE_VALUE) return false;
-
     int count = 0;
-    do {
-        std::string name = findData.cFileName;
-        if (name == "." || name == "..") continue;
-        if (name.length() > 4 && name.substr(name.length() - 4) == ".pf") {
-            std::string full = prefetch + "\\" + name;
-            DeleteFileA(full.c_str());
-            count++;
-        }
-    } while (FindNextFileA(hFind, &findData));
-    FindClose(hFind);
+    std::vector<std::string> items = Platform::list_dir(prefetch);
+    for (size_t i = 0; i < items.size(); i++) {
+        if (Platform::is_symlink(items[i])) continue;
+        if (!Platform::is_file(items[i])) continue;
+        if (!Platform::is_within(items[i], prefetch)) continue;
+        if (Str::lower(Platform::extension(items[i])) != ".pf") continue;
+        if (Platform::delete_file(items[i])) count++;
+    }
 
-    last_report = "Cleared " + std::string(1, '0' + count) + " prefetch files";
+    last_report = "Cleared " + Str::itoa((long)count) + " prefetch file(s)";
     return true;
 #else
     last_report = "Prefetch not applicable on Linux";

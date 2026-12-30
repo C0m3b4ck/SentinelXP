@@ -70,10 +70,33 @@ fi
 systemctl restart smbd
 sleep 1
 
-# Local verification through the bridge address.
-if smbclient -N "//192.168.100.1/SentinelXP" -c "ls" >/dev/null 2>&1; then
-    echo "share OK:  \\\\192.168.100.1\\SentinelXP  (guest access)"
+# Local verification through the bridge address.  smbclient gives a full
+# listing; without the client tools, fall back to a TCP connect check
+# (python3, then nc).  Note: some bash builds lack /dev/tcp, so do not
+# rely on it here.
+verify_ok=0
+if command -v smbclient >/dev/null 2>&1; then
+    if smbclient -N "//192.168.100.1/SentinelXP" -c "ls" >/dev/null 2>&1; then
+        verify_ok=1
+    fi
+elif command -v python3 >/dev/null 2>&1; then
+    if python3 -c "import socket; socket.create_connection(('192.168.100.1', 445), 3).close()" 2>/dev/null; then
+        verify_ok=1
+    fi
+elif command -v nc >/dev/null 2>&1; then
+    if timeout 3 nc -z 192.168.100.1 445 >/dev/null 2>&1; then
+        verify_ok=1
+    fi
+fi
+
+if [ "$verify_ok" = 1 ]; then
+    if command -v smbclient >/dev/null 2>&1; then
+        echo "share OK:  \\\\192.168.100.1\\SentinelXP  (guest access)"
+    else
+        echo "share configured; 445/tcp reachable on 192.168.100.1"
+        echo "(for a full share-listing check: apt-get install smbclient)"
+    fi
 else
-    echo "share configured but local smbclient check failed - check: journalctl -u smbd" >&2
+    echo "warning: could not verify the share on 192.168.100.1:445 - check: journalctl -u smbd" >&2
     exit 1
 fi

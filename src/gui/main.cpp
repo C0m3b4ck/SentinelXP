@@ -46,6 +46,8 @@ static Fl_Box*    g_status = 0;
 static Fl_Menu_Bar* g_menubar = 0;
 static Fl_Group*  g_toolbar = 0;
 
+Fl_Window* gui_window() { return g_win; }
+
 static int g_page = PAGE_HOME;
 static std::vector<int> g_hist;
 static int g_histpos = -1;
@@ -210,6 +212,7 @@ bool gui_job_run(const char* name, GuiJobFn fn, void* arg,
 static void page_entered(int page) {
     switch (page) {
         case PAGE_HOME:       gui_update_home(); break;
+        case PAGE_SCAN:       gui_refresh_scan(); break;
         case PAGE_QUARANTINE: gui_refresh_quarantine(); break;
         case PAGE_SHIELDS:    gui_refresh_shields(); break;
         case PAGE_SETTINGS:   gui_refresh_settings(); break;
@@ -276,12 +279,16 @@ static void menu_save_cb(Fl_Widget*, void*) {
 static void menu_about_cb(Fl_Widget*, void*) { gui_goto_page(PAGE_ABOUT); }
 static void menu_exit_cb(Fl_Widget*, void*);
 
+/* FLTK flat menu array: FL_SUBMENU parents own the items that follow,
+   each submenu is closed by a null item, the array ends with a null. */
 static const Fl_Menu_Item g_menu[] = {
-    { "&File", 0, 0, 0, 0 },
+    { "&File", 0, 0, 0, FL_SUBMENU },
     { "&Save settings", FL_COMMAND + 's', menu_save_cb, 0, 0 },
     { "E&xit", 0, menu_exit_cb, 0, FL_MENU_DIVIDER },
-    { "&Help", 0, 0, 0, 0 },
+    { 0 },
+    { "&Help", 0, 0, 0, FL_SUBMENU },
     { "&About SentinelXP", 0, menu_about_cb, 0, 0 },
+    { 0 },
     { 0 }
 };
 
@@ -303,9 +310,13 @@ static void gui_shutdown_ui() {
             return;
     }
     g_quitting = true;
-    gui_save_settings();
-    /* Persist the current page for the next start. */
+    /* Persist window geometry + current page for the next start. */
+    g_eng->state().win_x = g_win->x();
+    g_eng->state().win_y = g_win->y();
+    g_eng->state().win_w = g_win->w();
+    g_eng->state().win_h = g_win->h();
     g_eng->state().current_panel = g_page;
+    gui_save_settings();
     g_eng->save_settings();
     Fl::delete_widget(g_win);
 }
@@ -356,8 +367,10 @@ static void light(Fl_Box* b, const char* name, bool on, std::string& cache) {
 void gui_build_home(Fl_Group* g) {
     g->begin();
 
-    Fl_Box* title = new Fl_Box(20, 14, 900, 34,
-        gui_fmt("SentinelXP %s  -  \"%s\"",
+    /* copy_label, not the constructor: FLTK stores the label pointer
+       without copying, so a temporary's c_str() would dangle. */
+    Fl_Box* title = new Fl_Box(20, 14, 900, 34);
+    title->copy_label(gui_fmt("SentinelXP %s  -  \"%s\"",
                 SentinelEngine::version().c_str(),
                 SentinelEngine::codename().c_str()).c_str());
     title->box(FL_FLAT_BOX);
@@ -365,8 +378,8 @@ void gui_build_home(Fl_Group* g) {
     title->labelsize(18);
     title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
-    Fl_Box* plat = new Fl_Box(20, 48, 900, 20,
-        (std::string("Target platform: ") + SentinelEngine::platform_name()).c_str());
+    Fl_Box* plat = new Fl_Box(20, 48, 900, 20);
+    plat->copy_label((std::string("Target platform: ") + SentinelEngine::platform_name()).c_str());
     plat->box(FL_FLAT_BOX);
     plat->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     plat->labelsize(12);
@@ -748,6 +761,13 @@ static void gui_stretch_group(Fl_Group* g) {
         } else if (Fl_Scroll* s = dynamic_cast<Fl_Scroll*>(o)) {
             s->resizable(0);
             s->resize(s->x(), s->y(), W - s->x() - 12, H - s->y() - 8);
+        } else if (Fl_Text_Display* td = dynamic_cast<Fl_Text_Display*>(o)) {
+            int nw = W - td->x() - 12;
+            int nh = td->h();
+            if (td->y() + td->h() >= H - 40) nh = H - 12 - td->y();
+            if (nw < 60) nw = 60;
+            if (nh < 60) nh = 60;
+            td->resize(td->x(), td->y(), nw, nh);
         }
     }
 }
@@ -767,32 +787,19 @@ void GuiWindow::resize(int X, int Y, int W, int H) {
 }
 
 /* ------------------------------------------------------------------ */
-/* main                                                                */
+/* UI construction (shared by the normal run and --export-fl)          */
 /* ------------------------------------------------------------------ */
 
-int main(int argc, char** argv) {
-    (void)argc; (void)argv;
+/* Builds the entire widget tree (window, chrome, pages) without showing
+   anything.  Geometry comes from the persisted state so the exported
+   design matches the window the user actually sees. */
+static void gui_build_ui(SentinelEngine& engine) {
+    const AppState& st = engine.state();
 
-    SentinelEngine engine;
-    g_eng = &engine;
+    /* window - restore the persisted size when present */
+    int W = 980, H = 680;
+    if (st.win_w >= 640 && st.win_h >= 480) { W = st.win_w; H = st.win_h; }
 
-    if (!engine.init()) {
-        fl_alert("SentinelXP: engine initialization failed.\n"
-                 "Check that the application directory is writable.");
-        return 1;
-    }
-    engine.telemetry_begin_session();
-
-    g_job.active = false;
-    g_job.done = 0;
-    g_job.fn = 0;
-    g_job.arg = 0;
-    g_job.on_done = 0;
-    g_job.on_done_arg = 0;
-    g_job.name[0] = 0;
-
-    /* window */
-    const int W = 980, H = 680;
     g_win = new GuiWindow(W, H,
         gui_dup(gui_fmt("SentinelXP %s - %s",
                 SentinelEngine::version().c_str(),
@@ -800,6 +807,10 @@ int main(int argc, char** argv) {
     g_win->resizable(0);
     g_win->size_range(640, 480, 0, 0);
     g_win->callback(win_close_cb);
+    /* Restore position only when a real one was persisted: (0,0) is the
+       first-run/WM default, not a user choice. */
+    if (st.win_x != 0 || st.win_y != 0)
+        g_win->resize(st.win_x, st.win_y, W, H);
 
     g_menubar = new Fl_Menu_Bar(0, 0, W, 24);
     g_menubar->menu(g_menu);
@@ -857,6 +868,57 @@ int main(int argc, char** argv) {
     g_status->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
     g_win->end();
+}
+
+/* ------------------------------------------------------------------ */
+/* main                                                                */
+/* ------------------------------------------------------------------ */
+
+int main(int argc, char** argv) {
+    /* Hidden design-export mode: build the whole UI headlessly, write a
+       FLUID (.fl) description of it and exit without showing anything. */
+    bool do_export = false;
+    std::string export_path = "sentinelxp.fl";
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--export-fl") == 0) {
+            do_export = true;
+            if (i + 1 < argc && argv[i + 1][0] != '-')
+                export_path = argv[++i];
+        }
+    }
+
+    SentinelEngine engine;
+    g_eng = &engine;
+
+    if (!engine.init()) {
+        if (do_export) {
+            fprintf(stderr, "SentinelXP: engine initialization failed.\n");
+            return 1;
+        }
+        fl_alert("SentinelXP: engine initialization failed.\n"
+                 "Check that the application directory is writable.");
+        return 1;
+    }
+
+    g_job.active = false;
+    g_job.done = 0;
+    g_job.fn = 0;
+    g_job.arg = 0;
+    g_job.on_done = 0;
+    g_job.on_done_arg = 0;
+    g_job.name[0] = 0;
+
+    gui_build_ui(engine);
+
+    if (do_export) {
+        gui_export_fl(export_path.c_str());
+        printf("wrote %s\n", export_path.c_str());
+        engine.shutdown();
+        g_eng = 0;
+        return 0;
+    }
+
+    engine.telemetry_begin_session();
     g_win->show(argc, argv);
 
     /* restore last page */

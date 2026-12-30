@@ -206,7 +206,16 @@ static void build_cache_tab(Fl_Group* tab) {
 static Fl_Browser* pup_browser = 0;
 static Fl_Box* pup_sum = 0;
 static Fl_Value_Input* pup_thr = 0;
+static Fl_Check_Button* pup_c_startup = 0;
+static Fl_Check_Button* pup_c_installed = 0;
+static Fl_Check_Button* pup_c_browser = 0;
+static Fl_Check_Button* pup_c_sched = 0;
+static Fl_Check_Button* pup_c_files = 0;
 static PupScanReport g_pup;
+
+static void pup_scope_cb(Fl_Widget* w, void* v) {
+    *(bool*)v = (((Fl_Check_Button*)w)->value() != 0);
+}
 
 static void pup_job_fn(void*) {
     g_pup = g_eng->pup_scanner().scan();
@@ -238,7 +247,14 @@ static void pup_job_done(void*) {
 
 static void pup_scan_cb(Fl_Widget*, void*) {
     /* options applied on the UI thread; the worker only scans */
-    g_eng->pup_scanner().set_threshold((int)pup_thr->value());
+    AppState& st = g_eng->state();
+    PupScanner& pup = g_eng->pup_scanner();
+    pup.set_threshold((int)pup_thr->value());
+    pup.set_scan_startup(st.pup_scan_startup);
+    pup.set_scan_installed(st.pup_scan_installed);
+    pup.set_scan_browser(st.pup_scan_browser);
+    pup.set_scan_scheduled_tasks(st.pup_scan_scheduled);
+    pup.set_scan_files(st.pup_scan_files);
     if (!gui_job_run("PUP scan", pup_job_fn, 0, pup_job_done, 0))
         fl_alert("Another task is already running.");
 }
@@ -263,7 +279,28 @@ static void build_pup_tab(Fl_Group* tab) {
     pup_sum->box(FL_FLAT_BOX);
     pup_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
-    pup_browser = new Fl_Browser(12, 46, 916, 458);
+    /* scan scope (persisted in the settings file) */
+    Fl_Box* scope_lab = new Fl_Box(12, 42, 70, 20, "Scope:");
+    scope_lab->box(FL_FLAT_BOX);
+    scope_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    AppState& st = g_eng->state();
+    pup_c_startup = new Fl_Check_Button(86, 40, 140, 22, "Startup entries");
+    pup_c_installed = new Fl_Check_Button(230, 40, 160, 22, "Installed programs");
+    pup_c_browser = new Fl_Check_Button(394, 40, 150, 22, "Browser settings");
+    pup_c_sched = new Fl_Check_Button(548, 40, 150, 22, "Scheduled tasks");
+    pup_c_files = new Fl_Check_Button(702, 40, 130, 22, "File names");
+    pup_c_startup->callback(pup_scope_cb,   &st.pup_scan_startup);
+    pup_c_installed->callback(pup_scope_cb, &st.pup_scan_installed);
+    pup_c_browser->callback(pup_scope_cb,   &st.pup_scan_browser);
+    pup_c_sched->callback(pup_scope_cb,     &st.pup_scan_scheduled);
+    pup_c_files->callback(pup_scope_cb,     &st.pup_scan_files);
+    pup_c_startup->value(st.pup_scan_startup ? 1 : 0);
+    pup_c_installed->value(st.pup_scan_installed ? 1 : 0);
+    pup_c_browser->value(st.pup_scan_browser ? 1 : 0);
+    pup_c_sched->value(st.pup_scan_scheduled ? 1 : 0);
+    pup_c_files->value(st.pup_scan_files ? 1 : 0);
+
+    pup_browser = new Fl_Browser(12, 70, 916, 434);
     tab->end();
 }
 
@@ -273,9 +310,15 @@ static void build_pup_tab(Fl_Group* tab) {
 
 static Fl_Browser* int_browser = 0;
 static Fl_Box* int_sum = 0;
+static Fl_Input* int_custom = 0;
+static std::string g_int_custom;   /* "" = built-in default checklist */
 
 static void integrity_job_fn(void*) {
     IntegrityChecker& ic = g_eng->integrity();
+    if (!g_int_custom.empty()) {
+        ic.run_check_custom(g_int_custom);   /* loads the list, then checks */
+        return;
+    }
     ic.load_default_checklist();
     ic.run_check();
 }
@@ -312,6 +355,32 @@ static void integrity_stop_cb(Fl_Widget*, void*) {
     gui_set_status("Integrity check stop requested.");
 }
 
+static void integrity_load_cb(Fl_Widget*, void*) {
+    std::string p = gui_pick_file("Choose an integrity checklist file", "*.conf *.txt *");
+    if (p.empty()) return;
+    if (!g_eng->integrity().load_custom_checklist(p)) {
+        fl_alert("Could not read that checklist file.");
+        return;
+    }
+    g_int_custom = p;
+    if (int_custom) int_custom->value(gui_dup(p));
+    gui_set_status(gui_fmt("Custom checklist loaded: %s", p.c_str()).c_str());
+}
+
+static void integrity_save_cb(Fl_Widget*, void*) {
+    std::string p = gui_pick_file("Save the current checklist as", "*.conf");
+    if (p.empty()) return;
+    if (g_eng->integrity().save_checklist(p))
+        gui_set_status(gui_fmt("Checklist saved to %s", p.c_str()).c_str());
+    else
+        fl_alert("Saving the checklist failed.");
+}
+
+static void int_custom_cb(Fl_Widget*, void*) {
+    /* typing a path in the box selects it as the custom checklist */
+    g_int_custom = int_custom->value() ? int_custom->value() : "";
+}
+
 static void build_integrity_tab(Fl_Group* tab) {
     tab->begin();
 
@@ -324,7 +393,17 @@ static void build_integrity_tab(Fl_Group* tab) {
     int_sum->box(FL_FLAT_BOX);
     int_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
-    int_browser = new Fl_Browser(12, 46, 916, 458);
+    Fl_Box* cl_lab = new Fl_Box(12, 46, 80, 20, "Checklist:");
+    cl_lab->box(FL_FLAT_BOX);
+    cl_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    int_custom = new Fl_Input(94, 44, 560, 24);
+    int_custom->callback(int_custom_cb);
+    Fl_Button* b_load = new Fl_Button(662, 44, 110, 24, "Load...");
+    b_load->callback(integrity_load_cb);
+    Fl_Button* b_save = new Fl_Button(780, 44, 110, 24, "Save...");
+    b_save->callback(integrity_save_cb);
+
+    int_browser = new Fl_Browser(12, 76, 916, 428);
     tab->end();
 }
 
@@ -716,6 +795,15 @@ static void build_rootkit_tab(Fl_Group* tab) {
 
 static Fl_Text_Buffer* tel_buf = 0;
 static Fl_Box* tel_sum = 0;
+static Fl_Value_Input* tel_ring = 0;
+static Fl_Value_Input* tel_rotate = 0;
+
+static void tel_ring_cb(Fl_Widget* w, void*) {
+    g_eng->telemetry().set_max_events((int)((Fl_Value_Input*)w)->value());
+}
+static void tel_rotate_cb(Fl_Widget* w, void*) {
+    g_eng->telemetry().set_max_file_events((int)((Fl_Value_Input*)w)->value());
+}
 
 static void tel_refresh(Fl_Widget* = 0, void* = 0) {
     if (!tel_buf) return;
@@ -760,8 +848,31 @@ static void build_telemetry_tab(Fl_Group* tab) {
     tel_sum->box(FL_FLAT_BOX);
     tel_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
+    Fl_Box* ring_lab = new Fl_Box(12, 44, 140, 20, "In-memory events:");
+    ring_lab->box(FL_FLAT_BOX);
+    ring_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    tel_ring = new Fl_Value_Input(154, 42, 70, 22);
+    tel_ring->minimum(50);
+    tel_ring->maximum(100000);
+    tel_ring->value(g_eng->telemetry().max_events());
+    tel_ring->callback(tel_ring_cb);
+
+    Fl_Box* rot_lab = new Fl_Box(236, 44, 200, 20, "Rotate log after (lines):");
+    rot_lab->box(FL_FLAT_BOX);
+    rot_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    tel_rotate = new Fl_Value_Input(438, 42, 80, 22);
+    tel_rotate->minimum(100);
+    tel_rotate->maximum(1000000);
+    tel_rotate->value(g_eng->telemetry().max_file_events());
+    tel_rotate->callback(tel_rotate_cb);
+
+    Fl_Box* tel_hint = new Fl_Box(530, 44, 410, 20,
+        "Applied immediately. Telemetry stays on this machine.");
+    tel_hint->box(FL_FLAT_BOX);
+    tel_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+
     tel_buf = new Fl_Text_Buffer();
-    Fl_Text_Display* d = new Fl_Text_Display(12, 42, 916, 460);
+    Fl_Text_Display* d = new Fl_Text_Display(12, 72, 916, 430);
     d->buffer(tel_buf);
     d->textfont(FL_COURIER);
     d->textsize(11);

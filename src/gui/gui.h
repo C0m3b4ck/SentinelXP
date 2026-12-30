@@ -22,6 +22,7 @@
 #include <vector>
 
 #include <FL/Fl.H>
+#include <FL/Fl_Window.H>
 #include <FL/Fl_Group.H>
 
 #include "sentinel/engine.h"
@@ -42,6 +43,9 @@ enum GuiPage {
 };
 
 extern SentinelEngine* g_eng;
+
+/* The main window (owned by main.cpp); 0 before gui_build_ui(). */
+Fl_Window* gui_window();
 
 /* ---- status bar ---- */
 void gui_set_status(const std::string& msg);
@@ -91,6 +95,7 @@ void gui_scan_start(int mode);          /* 0=quick 1=full; switches to Scan page
 
 void gui_build_scan(Fl_Group* g);
 void gui_update_scan();                 /* progress + counters while scanning */
+void gui_refresh_scan();                /* re-sync option checkboxes from state */
 
 void gui_build_quarantine(Fl_Group* g);
 void gui_refresh_quarantine();
@@ -108,6 +113,10 @@ void gui_refresh_settings();
 bool gui_save_settings();               /* ini + hardening answers */
 
 void gui_build_about(Fl_Group* g);
+
+/* ---- hidden design export (--export-fl): write a FLUID (.fl) file
+   describing the live widget tree; see src/gui/export_fl.cpp ---- */
+void gui_export_fl(const char* path);
 
 /* ---- navigation ---- */
 void gui_goto_page(int page);

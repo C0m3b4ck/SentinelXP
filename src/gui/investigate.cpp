@@ -32,7 +32,29 @@ static Fl_Light_Button* sb_dry = 0;
 static Fl_Check_Button* sb_understand = 0;
 static Fl_Box* sb_verdict = 0;
 static Fl_Browser* sb_events = 0;
+static Fl_Browser* sb_watch = 0;
 static Fl_Box* sb_warn = 0;
+static std::vector<std::string> g_sb_watch_dirs;
+
+static void sb_watch_refresh() {
+    sb_watch->clear();
+    for (size_t i = 0; i < g_sb_watch_dirs.size(); i++)
+        sb_watch->add(g_sb_watch_dirs[i].c_str());
+}
+
+static void sb_watch_add_cb(Fl_Widget*, void*) {
+    std::string d = gui_pick_dir("Choose a directory for the sandbox to watch");
+    if (d.empty()) return;
+    g_sb_watch_dirs.push_back(d);
+    sb_watch_refresh();
+}
+
+static void sb_watch_del_cb(Fl_Widget*, void*) {
+    int line = sb_watch->value();
+    if (line < 1 || line > (int)g_sb_watch_dirs.size()) return;
+    g_sb_watch_dirs.erase(g_sb_watch_dirs.begin() + (line - 1));
+    sb_watch_refresh();
+}
 
 struct SandboxJob { std::string path; int timeout_ms; bool dry; };
 static SandboxReport g_sb_rep;
@@ -42,6 +64,7 @@ static void sandbox_job_fn(void* v) {
     Sandbox& sb = g_eng->sandbox();
     sb.set_dry_run(j->dry);
     sb.set_timeout_ms(j->timeout_ms);
+    sb.set_watch_dirs(g_sb_watch_dirs);
     std::string base = Platform::join(Platform::temp_dir(), "sentinel_sandbox");
     sb.init(base);
     g_sb_rep = sb.run(j->path, j->timeout_ms);
@@ -146,7 +169,20 @@ static void build_sandbox_tab(Fl_Group* tab) {
     sb_verdict->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
     sb_verdict->labelsize(11);
 
-    sb_events = new Fl_Browser(12, 168, 916, 336);
+    /* optional extra directories the sandbox watches for file activity */
+    Fl_Box* wl = new Fl_Box(12, 166, 280, 18, "Extra watch directories:");
+    wl->box(FL_FLAT_BOX);
+    wl->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    sb_watch = new Fl_Browser(12, 186, 280, 250);
+    Fl_Button* b_wadd = new Fl_Button(12, 442, 134, 24, "Add directory...");
+    b_wadd->callback(sb_watch_add_cb);
+    Fl_Button* b_wdel = new Fl_Button(154, 442, 138, 24, "Remove selected");
+    b_wdel->callback(sb_watch_del_cb);
+
+    Fl_Box* el = new Fl_Box(304, 166, 300, 18, "Observed events:");
+    el->box(FL_FLAT_BOX);
+    el->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    sb_events = new Fl_Browser(304, 186, 624, 334);
     tab->end();
 }
 

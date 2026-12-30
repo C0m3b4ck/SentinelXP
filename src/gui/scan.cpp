@@ -33,6 +33,29 @@ static Fl_Round_Button* m_full = 0;
 static Fl_Round_Button* m_custom = 0;
 static Fl_Input*        c_path = 0;
 static Fl_Check_Button* c_recursive = 0;
+
+/* Scan options.  Bound straight to AppState (the scanner reads these flags
+   at scan time); the same fields also live on the Settings page, so both
+   pages stay in sync via gui_refresh_scan()/gui_refresh_settings(). */
+static Fl_Check_Button* opt_hidden = 0;
+static Fl_Check_Button* opt_archives = 0;
+static Fl_Check_Button* opt_pe = 0;
+static Fl_Check_Button* opt_fuzzy = 0;
+static Fl_Check_Button* opt_autoq = 0;
+
+static void scan_opt_cb(Fl_Widget* w, void* v) {
+    *(bool*)v = (((Fl_Check_Button*)w)->value() != 0);
+}
+
+void gui_refresh_scan() {
+    if (!g_eng) return;
+    AppState& st = g_eng->state();
+    if (opt_hidden)   opt_hidden->value(st.scan_hidden_files ? 1 : 0);
+    if (opt_archives) opt_archives->value(st.scan_archives ? 1 : 0);
+    if (opt_pe)       opt_pe->value(st.inspect_executables ? 1 : 0);
+    if (opt_fuzzy)    opt_fuzzy->value(st.fuzzy_hash ? 1 : 0);
+    if (opt_autoq)    opt_autoq->value(st.auto_quarantine ? 1 : 0);
+}
 static Fl_Button*       b_browse = 0;
 static Fl_Button*       b_start = 0;
 static Fl_Button*       b_stop = 0;
@@ -263,48 +286,65 @@ void gui_build_scan(Fl_Group* g) {
     m_quick->value(1);
     modes->end();
 
-    c_path = new Fl_Input(12, 70, 480, 24);
-    c_recursive = new Fl_Check_Button(500, 70, 130, 24, "recursive");
-    b_browse = new Fl_Button(636, 70, 90, 24, "Browse...");
+    /* scan options (same AppState fields as the Settings page) */
+    Fl_Box* l_opt = new Fl_Box(12, 66, 90, 20, "Options:");
+    l_opt->box(FL_FLAT_BOX);
+    l_opt->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    opt_hidden   = new Fl_Check_Button(100, 64, 150, 22, "Hidden files");
+    opt_archives = new Fl_Check_Button(252, 64, 120, 22, "Archives");
+    opt_pe       = new Fl_Check_Button(374, 64, 170, 22, "PE heuristics");
+    opt_fuzzy    = new Fl_Check_Button(546, 64, 150, 22, "Fuzzy hashing");
+    opt_autoq    = new Fl_Check_Button(698, 64, 190, 22, "Auto-quarantine threats");
+    AppState& st = g_eng->state();
+    opt_hidden->callback(scan_opt_cb,   &st.scan_hidden_files);
+    opt_archives->callback(scan_opt_cb, &st.scan_archives);
+    opt_pe->callback(scan_opt_cb,       &st.inspect_executables);
+    opt_fuzzy->callback(scan_opt_cb,    &st.fuzzy_hash);
+    opt_autoq->callback(scan_opt_cb,    &st.auto_quarantine);
+    gui_refresh_scan();
+
+    c_path = new Fl_Input(12, 98, 480, 24);
+    c_recursive = new Fl_Check_Button(500, 98, 130, 24, "recursive");
+    b_browse = new Fl_Button(636, 98, 90, 24, "Browse...");
     b_browse->callback(browse_cb);
 
-    b_start = new Fl_Button(12, 102, 130, 28, "Start scan");
+    b_start = new Fl_Button(12, 130, 130, 28, "Start scan");
     b_start->callback(start_scan_cb);
-    b_stop = new Fl_Button(150, 102, 130, 28, "Stop");
+    b_stop = new Fl_Button(150, 130, 130, 28, "Stop");
     b_stop->callback(stop_scan_cb);
 
-    progress = new Fl_Progress(288, 104, 400, 22);
+    progress = new Fl_Progress(288, 132, 400, 22);
     progress->minimum(0);
     progress->maximum(100);
     progress->value(0);
 
-    cur_file = new Fl_Box(12, 134, 690, 20, "");
+    cur_file = new Fl_Box(12, 162, 690, 20, "");
     cur_file->box(FL_FLAT_BOX);
     cur_file->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     cur_file->labelsize(11);
 
-    counters = new Fl_Box(12, 156, 690, 20, "Files scanned: 0    Threats: 0");
+    counters = new Fl_Box(12, 184, 690, 20, "Files scanned: 0    Threats: 0");
     counters->box(FL_FLAT_BOX);
     counters->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
-    summary = new Fl_Box(12, 180, 940, 20,
+    summary = new Fl_Box(12, 208, 940, 20,
         "Threats and review-only findings appear below; clean files are not listed.");
     summary->box(FL_FLAT_BOX);
     summary->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     summary->labelsize(11);
 
-    results = new Fl_Browser(12, 204, 940, 240);
+    results = new Fl_Browser(12, 232, 940, 216);
     results->callback(result_selected_cb);
     results->when(FL_WHEN_RELEASE);
 
-    detail = new Fl_Box(12, 452, 620, 110, "Select an entry to see details.");
+    detail = new Fl_Box(12, 456, 620, 110, "Select an entry to see details.");
     detail->box(FL_UP_BOX);
     detail->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
     detail->labelsize(11);
 
-    Fl_Button* b_quar = new Fl_Button(644, 452, 150, 30, "Quarantine...");
+    Fl_Button* b_quar = new Fl_Button(644, 456, 150, 30, "Quarantine...");
     b_quar->callback(quarantine_selected_cb);
-    Fl_Button* b_re = new Fl_Button(802, 452, 150, 30, "Re-scan file");
+    Fl_Button* b_re = new Fl_Button(802, 456, 150, 30, "Re-scan file");
     b_re->callback(rescan_selected_cb);
 
     g->end();

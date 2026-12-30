@@ -11,6 +11,8 @@
 #   win32x64          - XP x64/2003/2008 64-bit cross-build -> SentinelXP_xp64.exe
 #   win32x86gui       - XP 32-bit GUI -> SentinelXP_gui_xp.exe (+ IAT patch)
 #   win32x64gui       - XP x64 GUI -> SentinelXP_gui_xp64.exe
+#   fl                - regenerate sentinelxp.fl (FLUID design file) from the
+#                       live GUI via the hidden --export-fl mode
 #   test              - build + run the full unit-test suite (tests/Makefile)
 #   clean / rebuild
 #
@@ -52,6 +54,16 @@ WIN_LIBS = -lws2_32 -liphlpapi -ladvapi32 -lshell32 -lole32 -loleaut32 \
 WIN_GUI_LIBS = $(WIN_LIBS) -lcomctl32 -lwinmm
 HOST_GUI_LIBS = -lX11 -lXext -lpthread
 
+# Header dependency tracking.  Without it, editing a header (e.g. adding an
+# AppState field) left stale objects behind and produced ODR-level crashes.
+# -MMD -MP in the compile rules below emit build/**.d; include them here so
+# the next make sees the new edges.  (BUILD_DIR may come from the command
+# line via the recursive _build invocation, hence the parse-time shell find.)
+DEP_FILES := $(shell find $(BUILD_DIR) -name '*.d' 2>/dev/null)
+ifneq ($(DEP_FILES),)
+include $(DEP_FILES)
+endif
+
 # --- bundled FLTK 1.1.10 ---------------------------------------------------
 # Compiled straight from source (no CMake: FLTK 1.1's build files predate
 # modern CMake).  SOURCES.mk lists the units; platform *_win32/_mac/_x files
@@ -78,7 +90,7 @@ WRAP_FLAGS = -Wl,--wrap=GetThreadId \
              -Wl,--wrap=WakeConditionVariable \
              -Wl,--wrap=WakeAllConditionVariable
 
-.PHONY: all linux linuxgui tui win32x86 win32x64 win32x86gui win32x64gui \
+.PHONY: all linux linuxgui tui fl win32x86 win32x64 win32x86gui win32x64gui \
         test clean rebuild dirs _build _patch
 
 all: linux
@@ -96,6 +108,14 @@ linuxgui:
 		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE -I$(FLTK_DIR) -I$(FLTK_DIR)/src" \
 		LDFLAGS="$(LDFLAGS)" \
 		LIBS="$(HOST_GUI_LIBS)"
+
+# --- FLUID design file -------------------------------------------------------
+# The GUI is built programmatically; sentinelxp.fl is a derived snapshot of
+# the live widget tree (hidden --export-fl mode) for inspecting/editing the
+# layout with fluid.  Regenerate after GUI changes:  make fl
+fl: linuxgui
+	./sentinelxp-gui --export-fl sentinelxp.fl
+	@echo "wrote sentinelxp.fl - open with fluid, or 'fluid -c sentinelxp.fl' for code"
 
 # --- host TUI (ncurses; host only - the XP console has no ncurses) ---------
 tui:
@@ -173,20 +193,20 @@ $(TARGET): $(OBJECTS)
 
 $(BUILD_DIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
 $(BUILD_DIR)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
 # FLTK units (vendored, -w silences the 2003-era warning noise).
 $(BUILD_DIR)/fltk/%.o: $(FLTK_DIR)/src/%.cxx
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) -w -c -o $@ $<
+	$(CXX) $(CXXFLAGS) -w -MMD -MP -c -o $@ $<
 
 $(BUILD_DIR)/fltk/%.o: $(FLTK_DIR)/src/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -I$(FLTK_DIR) -I$(FLTK_DIR)/src -w -c -o $@ $<
+	$(CC) $(CFLAGS) -I$(FLTK_DIR) -I$(FLTK_DIR)/src -w -MMD -MP -c -o $@ $<
 
 test:
 	@$(MAKE) -C tests test

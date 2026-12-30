@@ -156,6 +156,24 @@ static void url_check_cb(Fl_Widget*, void*) {
     gui_set_status(gui_fmt("URL check: %s -> %s", u.c_str(), verdict.c_str()).c_str());
 }
 
+static void net_blacklist_cb(Fl_Widget*, void*) {
+    std::string p = gui_pick_file("Choose an IP blacklist file", "*.csv *.txt *");
+    if (p.empty()) return;
+    if (g_eng->network().load_blacklist(p))
+        gui_set_status(gui_fmt("IP blacklist loaded from %s", p.c_str()).c_str());
+    else
+        fl_alert("Could not read that blacklist file.");
+}
+
+static void net_phishing_cb(Fl_Widget*, void*) {
+    std::string p = gui_pick_file("Choose a phishing-domain list file", "*.csv *.txt *");
+    if (p.empty()) return;
+    if (g_eng->network().load_phishing_list(p))
+        gui_set_status(gui_fmt("Phishing list loaded from %s", p.c_str()).c_str());
+    else
+        fl_alert("Could not read that phishing list file.");
+}
+
 static void build_network_tab(Fl_Group* tab) {
     tab->begin();
     net_on = new Fl_Light_Button(12, 10, 180, 28, "Network monitor");
@@ -176,7 +194,16 @@ static void build_network_tab(Fl_Group* tab) {
     url_out->box(FL_FLAT_BOX);
     url_out->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
-    net_conns = new Fl_Browser(12, 78, 916, 430);
+    Fl_Button* b_black = new Fl_Button(12, 78, 180, 24, "Load IP blacklist...");
+    b_black->callback(net_blacklist_cb);
+    Fl_Button* b_phish = new Fl_Button(200, 78, 190, 24, "Load phishing list...");
+    b_phish->callback(net_phishing_cb);
+    Fl_Box* list_hint = new Fl_Box(400, 80, 540, 20,
+        "Loaded lists are checked against live connections and URL lookups.");
+    list_hint->box(FL_FLAT_BOX);
+    list_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+
+    net_conns = new Fl_Browser(12, 108, 916, 400);
     tab->end();
     net_refresh();
 }

@@ -73,6 +73,14 @@ public:
     bool block_suspicious_countries;
     bool enable_blacklist;
 
+    /* PUP scanner scope (Tools > PUP page).  Defaults mirror PupScanner's
+       own defaults: everything on except scheduled tasks. */
+    bool pup_scan_startup;
+    bool pup_scan_installed;
+    bool pup_scan_browser;
+    bool pup_scan_scheduled;
+    bool pup_scan_files;
+
     bool scan_in_progress;
     bool scan_cancelled;
     int scan_progress;

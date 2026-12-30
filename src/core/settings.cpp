@@ -47,6 +47,11 @@ void Settings::set_defaults(AppState& state) {
     state.check_updates = true;
     state.block_suspicious_countries = false;
     state.enable_blacklist = true;
+    state.pup_scan_startup = true;
+    state.pup_scan_installed = true;
+    state.pup_scan_browser = true;
+    state.pup_scan_scheduled = false;
+    state.pup_scan_files = true;
 }
 
 bool Settings::load(const std::string& path, AppState& state) {
@@ -90,6 +95,11 @@ bool Settings::load(const std::string& path, AppState& state) {
         else if (key == "check_updates") state.check_updates = parse_bool(val);
         else if (key == "block_suspicious_countries") state.block_suspicious_countries = parse_bool(val);
         else if (key == "enable_blacklist") state.enable_blacklist = parse_bool(val);
+        else if (key == "pup_scan_startup") state.pup_scan_startup = parse_bool(val);
+        else if (key == "pup_scan_installed") state.pup_scan_installed = parse_bool(val);
+        else if (key == "pup_scan_browser") state.pup_scan_browser = parse_bool(val);
+        else if (key == "pup_scan_scheduled") state.pup_scan_scheduled = parse_bool(val);
+        else if (key == "pup_scan_files") state.pup_scan_files = parse_bool(val);
         else if (key == "current_panel") state.current_panel = parse_int(val);
     }
     f.close();
@@ -127,6 +137,13 @@ bool Settings::save(const std::string& path, const AppState& state) {
     f << "scan_archives=" << (state.scan_archives ? "1" : "0") << "\n";
     f << "inspect_executables=" << (state.inspect_executables ? "1" : "0") << "\n";
     f << "fuzzy_hash=" << (state.fuzzy_hash ? "1" : "0") << "\n";
+
+    f << "\n[PUP]\n";
+    f << "pup_scan_startup=" << (state.pup_scan_startup ? "1" : "0") << "\n";
+    f << "pup_scan_installed=" << (state.pup_scan_installed ? "1" : "0") << "\n";
+    f << "pup_scan_browser=" << (state.pup_scan_browser ? "1" : "0") << "\n";
+    f << "pup_scan_scheduled=" << (state.pup_scan_scheduled ? "1" : "0") << "\n";
+    f << "pup_scan_files=" << (state.pup_scan_files ? "1" : "0") << "\n";
 
     f << "\n[Interface]\n";
     f << "play_alert_sound=" << (state.play_alert_sound ? "1" : "0") << "\n";

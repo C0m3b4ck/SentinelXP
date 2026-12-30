@@ -14,6 +14,10 @@ for Windows XP (and, via the same engine, other systems). The engine
 All destructive operations follow the same pattern: **preview → confirm →
 apply**. Nothing is deleted, blocked or changed without an explicit action.
 
+> **Want to know what a specific function does?** See `docs/MANUAL.md` — the
+> full function manual, including which settings are implemented and which are
+> saved preferences only (§12 there is the honest status ledger).
+
 ---
 
 ## 1. Building

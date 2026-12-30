@@ -60,6 +60,13 @@ if ! testparm -s "$CONF" >/dev/null 2>&1; then
     exit 1
 fi
 
+# ufw (when active) denies VM->host traffic by default; open 445 on the
+# bridge only, so the share stays unreachable from the physical LAN.
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+    ufw allow in on "$BRIDGE" to any port 445 proto tcp comment 'SentinelXP VM share' >/dev/null
+    echo "ufw: allowed 445/tcp on $BRIDGE"
+fi
+
 systemctl restart smbd
 sleep 1
 

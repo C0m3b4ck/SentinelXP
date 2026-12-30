@@ -230,10 +230,11 @@ sudo bash tools/setup-vm-share.sh
 ```
 
 The script backs up `/etc/samba/smb.conf`, adds a guest-readable share of
-the repository root, and restarts Samba. Windows XP only speaks SMB1, so
-the share sets `server min protocol = NT1` and binds Samba to virbr0 +
-loopback only — the share is **not** reachable from the physical LAN.
-Re-running the script is safe (it replaces its own block).
+the repository root, opens 445/tcp on virbr0 in ufw (when the firewall is
+active) and restarts Samba. Windows XP only speaks SMB1, so the share sets
+`server min protocol = NT1` and binds Samba to virbr0 + loopback only — the
+share is **not** reachable from the physical LAN. Re-running the script is
+safe (it replaces its own block).
 
 ### Using the share from XP
 

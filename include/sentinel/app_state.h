@@ -96,6 +96,13 @@ public:
     int current_panel;
     enum Panel { PANEL_HOME, PANEL_SCAN, PANEL_SHIELDS, PANEL_TOOLS, PANEL_SETTINGS, PANEL_ABOUT, PANEL_PASSWORD };
 
+    /* Persisted main-window geometry (GUI).  win_w/win_h == 0 means
+       "not saved yet": the window keeps its built-in default size. */
+    int win_x;
+    int win_y;
+    int win_w;
+    int win_h;
+
     std::string settings_path;
     std::string quarantine_dir;
     std::string log_path;

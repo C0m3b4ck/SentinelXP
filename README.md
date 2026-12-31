@@ -124,6 +124,13 @@ SMB share (set up once with `sudo bash tools/setup-vm-share.sh`) or — with
 `--iso` — burns them onto a CD-ROM image attached to the VM, starts the VM and
 prints the exact commands to run inside XP.
 
+**XP NIC gotcha**: the 2008-era XP install ISOs only carry the 2001 Intel
+e1000 driver, which does not cover QEMU's e1000 (82540EM). The `winxp_x86`
+VM therefore uses the `rtl8139` NIC model with the Realtek driver slipstreamed
+into its install ISO (`netrtsnt.inf` + `rtl8139.sys`), which Windows XP
+installs automatically. If a fresh XP VM shows no network at all, check the
+NIC model and that a matching driver is on the VM's CD.
+
 **Editing the GUI layout**: see [docs/MANUAL.md](docs/MANUAL.md) §13 (FLUID
 1.1.10 workflow).
 

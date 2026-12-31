@@ -69,8 +69,8 @@ public:
        decides whether the blacklist is enabled) */
     bool is_blacklisted_ip(const std::string& ip) const;
 
-    bool check_url(const std::string& url);
-    bool check_domain(const std::string& domain);
+    bool check_url(const std::string& url) const;
+    bool check_domain(const std::string& domain) const;
 
     void set_callback(void (*cb)(const ConnectionInfo& conn, void* user_data), void* user_data);
 
@@ -180,10 +180,12 @@ private:
 #ifdef _WIN32
     HANDLE capture_thread;
     HANDLE stop_event;
+    void* capture_sock_;        /* SOCKET on Windows; opened in start_capture */
     static DWORD WINAPI capture_thread_func(LPVOID param);
     void capture_loop();
 #else
     pthread_t capture_thread;
+    int capture_fd_;            /* opened in start_capture, read by the loop */
     static void* capture_thread_func(void* param);
     void capture_loop();
     bool stop_flag;

@@ -1,9 +1,11 @@
 #include "sentinel/realtime.h"
 #include "sentinel/hash_db.h"
+#include "sentinel/network.h"
 #include "sentinel/compat.h"
 #include <ctime>
 #include <cstring>
 #include <cstdio>
+#include <cctype>
 #include <algorithm>
 
 #ifdef _WIN32
@@ -342,14 +344,234 @@ void RealtimeMonitor::clear_events() {
     recent_events.clear();
 }
 
+/* ------------------------------------------------------------------ */
+/* ClipboardProtector                                                  */
+/* ------------------------------------------------------------------ */
+
+static const size_t kClipboardPreviewMax = 120;
+static const size_t kClipboardEventCap = 200;
+static const size_t kClipboardAnalyzeMax = 262144;   /* 256 KiB cap */
+
 ClipboardProtector::ClipboardProtector(AppState& state)
-    : app_state(state), running(false)
-#ifdef _WIN32
-    , monitor_thread(NULL), stop_event(NULL)
-#else
-    , stop_flag(false)
-#endif
+    : app_state(state), net_(NULL), running(false),
+      event_callback(NULL), callback_user_data(NULL), events_mutex(NULL)
 {
+#ifdef _WIN32
+    CRITICAL_SECTION* cs = new CRITICAL_SECTION;
+    InitializeCriticalSection(cs);
+    events_mutex = cs;
+#else
+    pthread_mutex_t* m = new pthread_mutex_t;
+    pthread_mutex_init(m, NULL);
+    events_mutex = m;
+#endif
+}
+
+ClipboardProtector::~ClipboardProtector() {
+    stop();
+#ifdef _WIN32
+    CRITICAL_SECTION* cs = (CRITICAL_SECTION*)events_mutex;
+    if (cs) { DeleteCriticalSection(cs); delete cs; }
+#else
+    pthread_mutex_t* m = (pthread_mutex_t*)events_mutex;
+    if (m) { pthread_mutex_destroy(m); delete m; }
+#endif
+    events_mutex = NULL;
+}
+
+void ClipboardProtector::set_network_monitor(NetworkMonitor* nm) {
+    net_ = nm;
+}
+
+void ClipboardProtector::set_callback(void (*cb)(const ClipboardEvent&, void*), void* user_data) {
+    event_callback = cb;
+    callback_user_data = user_data;
+}
+
+std::string ClipboardProtector::last_error() const {
+    return last_error_;
+}
+
+std::vector<ClipboardEvent> ClipboardProtector::get_recent_events() const {
+    std::vector<ClipboardEvent> out;
+#ifdef _WIN32
+    EnterCriticalSection((CRITICAL_SECTION*)events_mutex);
+#else
+    pthread_mutex_lock((pthread_mutex_t*)events_mutex);
+#endif
+    out = recent_events;
+#ifdef _WIN32
+    LeaveCriticalSection((CRITICAL_SECTION*)events_mutex);
+#else
+    pthread_mutex_unlock((pthread_mutex_t*)events_mutex);
+#endif
+    return out;
+}
+
+void ClipboardProtector::clear_events() {
+#ifdef _WIN32
+    EnterCriticalSection((CRITICAL_SECTION*)events_mutex);
+#else
+    pthread_mutex_lock((pthread_mutex_t*)events_mutex);
+#endif
+    recent_events.clear();
+#ifdef _WIN32
+    LeaveCriticalSection((CRITICAL_SECTION*)events_mutex);
+#else
+    pthread_mutex_unlock((pthread_mutex_t*)events_mutex);
+#endif
+}
+
+/* case-insensitive substring search */
+static size_t find_ci(const std::string& s, const char* pat, size_t from) {
+    size_t plen = strlen(pat);
+    if (plen == 0) return std::string::npos;
+    for (size_t i = from; i + plen <= s.size(); i++) {
+        size_t j;
+        for (j = 0; j < plen; j++) {
+            char a = s[i + j];
+            char b = pat[j];
+            if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
+            if (b >= 'A' && b <= 'Z') b = (char)(b + 32);
+            if (a != b) break;
+        }
+        if (j == plen) return i;
+    }
+    return std::string::npos;
+}
+
+void ClipboardProtector::extract_urls(const std::string& text,
+                                      std::vector<std::string>& out) {
+    static const char* prefixes[] = { "http://", "https://", "www." };
+    for (int p = 0; p < 3; p++) {
+        size_t pos = 0;
+        while (pos < text.size()) {
+            size_t hit = find_ci(text, prefixes[p], pos);
+            if (hit == std::string::npos) break;
+            size_t end = hit;
+            while (end < text.size() && end - hit < 300) {
+                char c = text[end];
+                if (c == ' ' || c == '\t' || c == '\r' || c == '\n' ||
+                    c == '"' || c == '\'' || c == '<' || c == '>' ||
+                    c == '|' || c == '`' || c == '{' || c == '}' ||
+                    c == '^' || c == '\\' || c == ';')
+                    break;
+                end++;
+            }
+            std::string url = text.substr(hit, end - hit);
+            bool dup = false;
+            for (size_t k = 0; k < out.size(); k++)
+                if (out[k] == url) { dup = true; break; }
+            if (!dup) out.push_back(url);
+            pos = hit + 1;
+        }
+    }
+}
+
+void ClipboardProtector::extract_ipv4(const std::string& text,
+                                      std::vector<std::string>& out) {
+    size_t i = 0;
+    while (i < text.size()) {
+        if (!isdigit((unsigned char)text[i])) { i++; continue; }
+
+        int octets[4];
+        size_t j = i;
+        bool ok = true;
+        for (int o = 0; o < 4; o++) {
+            if (o > 0) {
+                if (j >= text.size() || text[j] != '.') { ok = false; break; }
+                j++;
+            }
+            int val = 0, digits = 0;
+            while (j < text.size() && isdigit((unsigned char)text[j]) && digits < 3) {
+                val = val * 10 + (text[j] - '0');
+                j++;
+                digits++;
+            }
+            if (digits == 0 || val > 255) { ok = false; break; }
+            octets[o] = val;
+        }
+
+        if (ok) {
+            bool before_ok = (i == 0) ||
+                !(isdigit((unsigned char)text[i - 1]) || text[i - 1] == '.');
+            bool after_ok = (j >= text.size()) ||
+                !(isdigit((unsigned char)text[j]) || text[j] == '.');
+            if (before_ok && after_ok) {
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%d.%d.%d.%d",
+                         octets[0], octets[1], octets[2], octets[3]);
+                bool dup = false;
+                for (size_t k = 0; k < out.size(); k++)
+                    if (out[k] == buf) { dup = true; break; }
+                if (!dup) out.push_back(buf);
+            }
+        }
+        i = (j > i) ? j : i + 1;
+    }
+}
+
+std::string ClipboardProtector::analyze_text(const std::string& text,
+                                             const NetworkMonitor* nm,
+                                             bool blacklist_enabled) {
+    if (!nm) return "";
+
+    std::vector<std::string> urls;
+    extract_urls(text, urls);
+    for (size_t i = 0; i < urls.size(); i++) {
+        if (nm->check_url(urls[i]))
+            return "phishing URL in clipboard: " + urls[i];
+    }
+
+    if (blacklist_enabled) {
+        std::vector<std::string> ips;
+        extract_ipv4(text, ips);
+        for (size_t i = 0; i < ips.size(); i++) {
+            if (nm->is_blacklisted_ip(ips[i]))
+                return "blacklisted IP in clipboard: " + ips[i];
+        }
+    }
+    return "";
+}
+
+void ClipboardProtector::feed_text(const std::string& text) {
+    ClipboardEvent ev;
+    ev.timestamp = get_timestamp();
+    ev.length = text.size();
+
+    std::string preview = text.substr(0, kClipboardPreviewMax);
+    for (size_t i = 0; i < preview.size(); i++)
+        if (preview[i] == '\r' || preview[i] == '\n' || preview[i] == '\t')
+            preview[i] = ' ';
+    ev.preview = preview;
+
+    ev.flagged = false;
+    if (app_state.clipboard_protector && net_) {
+        std::string capped = (text.size() > kClipboardAnalyzeMax)
+            ? text.substr(0, kClipboardAnalyzeMax) : text;
+        std::string reason = analyze_text(capped, net_, app_state.enable_blacklist);
+        if (!reason.empty()) {
+            ev.flagged = true;
+            ev.flag_reason = reason;
+        }
+    }
+
+#ifdef _WIN32
+    EnterCriticalSection((CRITICAL_SECTION*)events_mutex);
+#else
+    pthread_mutex_lock((pthread_mutex_t*)events_mutex);
+#endif
+    recent_events.push_back(ev);
+    if (recent_events.size() > kClipboardEventCap)
+        recent_events.erase(recent_events.begin());
+#ifdef _WIN32
+    LeaveCriticalSection((CRITICAL_SECTION*)events_mutex);
+#else
+    pthread_mutex_unlock((pthread_mutex_t*)events_mutex);
+#endif
+
+    if (event_callback)
+        event_callback(ev, callback_user_data);
 }
 
 #ifdef _WIN32
@@ -361,7 +583,8 @@ DWORD WINAPI ClipboardProtector::clipboard_thread_func(LPVOID param) {
 }
 
 void ClipboardProtector::monitor_clipboard() {
-    char last_content[4096] = {0};
+    std::string last;
+    bool have_last = false;
 
     while (running) {
         if (IsClipboardFormatAvailable(CF_TEXT)) {
@@ -370,8 +593,11 @@ void ClipboardProtector::monitor_clipboard() {
                 if (hData) {
                     char* text = (char*)GlobalLock(hData);
                     if (text) {
-                        if (strcmp(text, last_content) != 0) {
-                            strncpy(last_content, text, sizeof(last_content) - 1);
+                        std::string cur(text);
+                        if (!have_last || cur != last) {
+                            last = cur;
+                            have_last = true;
+                            feed_text(cur);
                         }
                         GlobalUnlock(hData);
                     }
@@ -385,10 +611,20 @@ void ClipboardProtector::monitor_clipboard() {
 
 bool ClipboardProtector::start() {
     if (running) return false;
+    if (!app_state.clipboard_protector) {
+        last_error_ = "Clipboard protector is disabled (Settings -> Protection)";
+        return false;
+    }
+    last_error_.clear();
     running = true;
     stop_event = CreateEvent(NULL, TRUE, FALSE, NULL);
     monitor_thread = CreateThread(NULL, 0, clipboard_thread_func, this, 0, NULL);
-    return monitor_thread != NULL;
+    if (!monitor_thread) {
+        running = false;
+        if (stop_event) { CloseHandle(stop_event); stop_event = NULL; }
+        return false;
+    }
+    return true;
 }
 
 bool ClipboardProtector::stop() {
@@ -413,17 +649,96 @@ void* ClipboardProtector::clipboard_thread_func(void* param) {
     return NULL;
 }
 
-void ClipboardProtector::monitor_clipboard_x11() {
-    while (!stop_flag) {
-        usleep(500000);
+/* Request the CLIPBOARD selection as UTF-8 text and poll for the converted
+   property for up to ~300 ms.  Read-only: we never write to the clipboard
+   and the requestor window is never mapped (nothing appears on screen). */
+static bool x11_read_selection(Display* dpy, Atom selection,
+                               Atom target, Window requestor, std::string& out) {
+    XConvertSelection(dpy, selection, target, selection, requestor, CurrentTime);
+    XFlush(dpy);
+
+    for (int i = 0; i < 15; i++) {
+        while (XPending(dpy)) {
+            XEvent ev;
+            XNextEvent(dpy, &ev);
+        }
+        unsigned char* data = NULL;
+        Atom type = None;
+        int fmt = 0;
+        unsigned long nitems = 0, bytes_after = 0;
+        if (XGetWindowProperty(dpy, requestor, selection, 0, 65536, False,
+                               AnyPropertyType, &type, &fmt, &nitems,
+                               &bytes_after, &data) == Success && data) {
+            if (fmt == 8 && nitems > 0)
+                out.assign((char*)data, (size_t)nitems);
+            XFree(data);
+            if (!out.empty()) {
+                XDeleteProperty(dpy, requestor, selection);
+                return true;
+            }
+        }
+        usleep(20000);
     }
+    return false;
+}
+
+void ClipboardProtector::monitor_clipboard_x11() {
+    Display* dpy = XOpenDisplay(NULL);
+    if (!dpy) {
+        last_error_ = "Cannot open X display (is DISPLAY set?)";
+        return;
+    }
+
+    Atom clipboard = XInternAtom(dpy, "CLIPBOARD", False);
+    Atom utf8 = XInternAtom(dpy, "UTF8_STRING", False);
+
+    Window requestor = XCreateSimpleWindow(dpy, DefaultRootWindow(dpy),
+                                           0, 0, 1, 1, 0, 0, 0);
+
+    std::string last;
+    bool have_last = false;
+
+    while (!stop_flag) {
+        Window owner = XGetSelectionOwner(dpy, clipboard);
+        if (owner != None && requestor != None) {
+            std::string text;
+            if (x11_read_selection(dpy, clipboard, utf8, requestor, text) &&
+                (!have_last || text != last)) {
+                last = text;
+                have_last = true;
+                feed_text(last);
+            }
+        }
+        /* 500 ms cycle in 50 ms steps so stop() stays responsive */
+        for (int i = 0; i < 10 && !stop_flag; i++) usleep(50000);
+    }
+
+    if (requestor != None) XDestroyWindow(dpy, requestor);
+    XCloseDisplay(dpy);
 }
 
 bool ClipboardProtector::start() {
     if (running) return false;
+    if (!app_state.clipboard_protector) {
+        last_error_ = "Clipboard protector is disabled (Settings -> Protection)";
+        return false;
+    }
+    /* pre-check: is an X display reachable? */
+    Display* probe = XOpenDisplay(NULL);
+    if (!probe) {
+        last_error_ = "Cannot open X display (is DISPLAY set?)";
+        return false;
+    }
+    XCloseDisplay(probe);
+
+    last_error_.clear();
     running = true;
     stop_flag = false;
-    return pthread_create(&monitor_thread, NULL, clipboard_thread_func, this) == 0;
+    if (pthread_create(&monitor_thread, NULL, clipboard_thread_func, this) != 0) {
+        running = false;
+        return false;
+    }
+    return true;
 }
 
 bool ClipboardProtector::stop() {

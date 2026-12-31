@@ -279,7 +279,9 @@ void gui_export_fl(const char* path) {
     FILE* f = fopen(path, "w");
     if (!f) return;
     fputs("# data file for the Fltk User Interface Designer (fluid)\n"
-          "version 1.0311\n"
+          /* Version tag of the vendored FLTK 1.1.10 (what fluid 1.1.10
+             itself writes: FL_VERSION 1.011 formatted as %.4f). */
+          "version 1.0110\n"
           "header_name {.h}\n"
           "code_name {.cxx}\n"
           "Function {} {open\n"

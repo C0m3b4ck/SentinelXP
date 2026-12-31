@@ -75,13 +75,31 @@ All quarantined files with original path, threat name and date.
 selected entry permanently; *Delete all...* empties the quarantine;
 *Refresh* reloads the list.
 
-### Shields — three tabs
+### Shields — six tabs
 * **Real-time**: directory to watch (box + *Refresh*), the real-time light
   button, *Clear events*, and the event browser (new/modified/deleted files).
+* **Clipboard**: clipboard-protection light button, *Clear events*, and the
+  event browser. Every clipboard text change is recorded and checked: URLs
+  against the phishing list, IP addresses against the blacklist (flagged
+  entries are marked with the reason). Read-only — the clipboard itself is
+  never modified. Disabled here when *Clipboard protection* is off in
+  Settings.
 * **Network**: monitor light button, *Refresh*, connection browser
   (suspicious connections highlighted), URL/domain checker box, and list
-  loaders: *Load IP blacklist...* / *Load phishing list...* — loaded lists
-  are checked against live connections and URL lookups.
+  loaders: *Load IP blacklist...* / *Load phishing list...*. Blacklist
+  matching needs *Enable blacklist* on; URL checks need *Anti-phishing* on
+  (both in Settings — the hint line shows their state).
+* **Lists**: manage the two lists permanently — IP blacklist (IP, country,
+  reason) and phishing domains (domain, target, severity) with add/remove
+  inputs, *Save lists* / *Reload lists*. Entries persist to
+  `data/blacklist.txt` / `data/phishing.txt` and load automatically at
+  startup; add/remove saves immediately.
+* **Capture**: packet capture — interface box (empty = all interfaces),
+  capturing light button, *Clear*, and the packet browser (flagged packets
+  marked with the reason: blacklisted IP or well-known trojan port).
+  **Requires root on Linux / Administrator on Windows**; without the rights
+  the start fails with an explanation. Disabled when *Packet inspector* is
+  off in Settings.
 * **Ports**: rule browser (port | name | state | description), port number
   box with *Block port* / *Unblock port*, *Apply all rules...* /
   *Restore all...* (both ask for confirmation), exploit/patch status browser.

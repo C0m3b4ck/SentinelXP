@@ -4,7 +4,7 @@
 
 CXX ?= g++
 CXXFLAGS = -std=c++98 -Wall -Wextra -O2 -I.. -I../include
-LDFLAGS = -lpthread
+LDFLAGS = -lpthread -lX11
 
 BUILD_DIR = build
 SRC_DIR = ../src/core

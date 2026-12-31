@@ -50,7 +50,7 @@ Safety defaults are a design requirement, not an afterthought:
 | **Home** | status summary | One-glance state: version, scan status, shield state, recent activity |
 | **Scan** | options + results | On-demand scans (quick/full) and per-file checks |
 | **Quarantine** | list | Inspect, restore, delete quarantined files |
-| **Shields** | Real-time monitor \| Network monitor \| Port fortifier | Always-on protection toggles and their event feeds |
+| **Shields** | Real-time \| Clipboard \| Network \| Lists \| Capture \| Ports | Always-on protection toggles, list management, event feeds |
 | **Tools** | Cache \| PUP \| Integrity \| Watchdog \| Cleaners \| Rootkit \| Telemetry \| Hardening | Maintenance, hardening and local-analysis tools |
 | **Investigate** | Sandbox \| PE info \| Filename \| Hash DB \| YARA | Deep inspection of a single file or URL |
 | **Settings** | sectioned checkboxes | Persistent preferences (`settings.ini`) |
@@ -58,10 +58,10 @@ Safety defaults are a design requirement, not an afterthought:
 
 ### CLI
 
-21 commands (`help` lists them all): `version`, `status`, `scan`, `check`,
-`hash`, `hashdb`, `quarantine`, `realtime`, `net`, `integrity`, `pup`, `cache`,
-`sysdir`, `yara`, `sandbox`, `peinfo`, `filename`, `telemetry`, `hardening`,
-`tools`. Full reference in §11.
+22 commands (`help` lists them all): `version`, `status`, `scan`, `check`,
+`hash`, `hashdb`, `quarantine`, `realtime`, `net`, `clip`, `settings`,
+`integrity`, `pup`, `cache`, `sysdir`, `yara`, `sandbox`, `peinfo`, `filename`,
+`telemetry`, `hardening`, `tools`. Full reference in §11.
 
 ---
 
@@ -246,12 +246,28 @@ system directory but is **not** a known system binary.
 - **Where**: Tools → *Watchdog* tab; CLI `sysdir watch <dir> <seconds> |
   status`.
 
-### 5.3 Clipboard monitor (`ClipboardProtector`) — partial
+### 5.3 Clipboard protector (`ClipboardProtector`)
 
-Start/stop API exists and the Windows build polls the clipboard every 500 ms
-and tracks when its text content changes — **but nothing is done with that
-information yet** (no event, no log, no protection action). The POSIX build is
-an idle loop. Treat it as scaffolding for a future feature. (§12)
+Watches the system clipboard text and analyzes what you copy. It is strictly
+**read-only** — it never writes to the clipboard.
+
+- **Windows**: polls the clipboard every 500 ms and reacts when the text
+  content changes. **Linux/Unix**: reads the X11 `CLIPBOARD` selection via
+  Xlib (passive read; the requestor window is never mapped, nothing appears
+  on screen).
+- Every change is recorded as an event: timestamp, 120-character preview and
+  length. The last **200 events** are kept in memory (oldest dropped); they
+  are not written to disk and disappear when the protector stops.
+- **Analysis** of each changed text:
+  - URLs (`http://`, `https://`, `www.` prefixes) are matched against the
+    **phishing list** (§6.2) — requires *Anti-phishing* enabled in Settings.
+  - IPv4 literals are matched against the **IP blacklist** (§6.2) — requires
+    *Enable blacklist* in Settings.
+  - Flagged events carry the reason; the event list marks them.
+- Gated by Settings → **Clipboard protection** (`clipboard_protector`,
+  default on). When off, start refuses with an explanatory error.
+- **Where**: Shields → *Clipboard* tab (start/stop light, event list,
+  clear); CLI `clip start | stop | status | events | clear`.
 
 ---
 
@@ -259,8 +275,9 @@ an idle loop. Treat it as scaffolding for a future feature. (§12)
 
 ### 6.1 Network monitor (`NetworkMonitor`)
 
-Enumerates active TCP connections (Windows: IP helper API; POSIX: netlink) and
-flags the suspicious ones.
+Enumerates active TCP connections (Windows: IP helper API; Linux:
+`/proc/net/tcp` + `/proc/net/tcp6` with a best-effort socket→PID/process-name
+map) and flags the suspicious ones.
 
 - A connection is **suspicious** when its remote address matches a loaded
   **blacklist** entry, or its remote port is one of the well-known trojan/RAT
@@ -274,13 +291,22 @@ flags the suspicious ones.
 
 ### 6.2 IP blacklist and phishing list
 
-Two plain-text list files, loaded from the Shields → Network tab (or API):
+Two plain-text lists, persisted to `data/blacklist.txt` and
+`data/phishing.txt` (below the executable) and **auto-loaded at startup** when
+they exist:
 
 - **IP blacklist**: one entry per line, `ip|country|reason`. The `country`
   column is parsed and stored but **not used in matching** — see §6.3.
 - **Phishing list**: `domain|target_site|severity`. `check_url()` /
   `check_domain()` compare a URL/domain against the list; the Investigate
-  area's *Check URL/domain* tool uses them.
+  area's *Check URL/domain* tool and the clipboard analyzer (§5.3) use them.
+- **Managing entries**: Shields → *Lists* tab (browse, add, remove, save,
+  reload) or CLI `net blacklist …` / `net phishing …` (§11). Add/remove
+  through the engine **auto-saves** the file; `save`/`reload` are also
+  available. Duplicate adds replace the existing entry.
+- **Matching gates**: blacklist matching in the network monitor and packet
+  flagging requires *Enable blacklist*; phishing checks require
+  *Anti-phishing* (see §6.4). List management always works.
 
 ### 6.3 "Block suspicious countries" — what it actually is
 
@@ -303,16 +329,13 @@ blacklist (§6.2) containing the specific ranges you care about.
 
 ### 6.4 MITM detector, packet inspector, download prevention
 
-Same honesty note — these Settings → Network checkboxes save preferences; the
-engine does not act on them yet:
-
-| Checkbox | Reality |
+| Checkbox | What it does |
 |---|---|
 | **MITM detector** (`mitm_detector`) | No implementation exists. Saved only. |
-| **Packet inspector** (`packet_inspector`) | A `PacketInspector` class exists (interface capture, per-packet flagging) but is **not wired** into the engine facade, the GUI or the CLI — currently unreachable code. |
+| **Packet inspector** (`packet_inspector`) | **Implemented** — real raw-socket capture (Linux: `AF_PACKET`; Windows: `AF_INET` raw socket, **requires Administrator**). Gated by this checkbox: when off, capture refuses to start. Packets go into a bounded ring (5000, oldest dropped) and are flagged when they touch a blacklisted IP (if *Enable blacklist*) or use a well-known trojan port (§6.1 list). **Capture requires root (Linux) / Administrator (Windows)**; without it, start fails with an explanatory error. |
 | **Download prevention** (`download_prevention`) | No implementation exists. Saved only. |
-| **Anti-phishing** (`anti_phishing`) | The flag itself is unused, but the *feature* works: load a phishing list (§6.2) and the checks run regardless of this checkbox. |
-| **Enable blacklist** (`enable_blacklist`) | The flag itself is unused, but the *feature* works: a loaded blacklist is used by the monitor regardless of this checkbox. |
+| **Anti-phishing** (`anti_phishing`) | **Gates the feature**: when off, URL/domain checks (Investigate tool, clipboard analysis) are disabled. |
+| **Enable blacklist** (`enable_blacklist`) | **Gates blacklist matching**: when off, the network monitor skips blacklist comparison (the hardcoded trojan-port checks still apply) and packet flagging by IP is disabled. List management keeps working. |
 | **Network monitor** (`network_monitor`) | Not an input at all — it is a *status mirror*: the engine sets it when the monitor starts/stops so the Home page can show the state across restarts. |
 
 ### 6.5 Port fortifier (`Fortifier`)
@@ -503,10 +526,12 @@ that *this code* never executes the original file in place.
 
 ## 9. Shields page
 
-Three tabs: **Real-time monitor | Network monitor | Port fortifier** —
-documented in §5.1, §6.1–6.4 and §6.5. This page is where the always-on
-protection is started and stopped, where blacklist/phishing lists are loaded,
-and where port rules are applied.
+Six tabs: **Real-time | Clipboard | Network | Lists | Capture | Ports** —
+documented in §5.1, §5.3, §6.1, §6.2, §6.4 and §6.5. This page is where the
+always-on protection is started and stopped, where blacklist/phishing entries
+are managed, where packet capture is run, and where port rules are applied.
+Tabs whose feature is disabled in Settings show a hint and deactivate their
+start control.
 
 ---
 
@@ -522,13 +547,19 @@ defaults lives in `docs/USER_GUIDE.md` §"settings.ini".
 |---|---|
 | All `[Scan]` options **except** `scan_archives` | `scan_archives` |
 | All `[PUP]` scope flags + `pup_threshold` | — |
-| `network_monitor` (status mirror, written by the engine) | `anti_phishing`, `mitm_detector`, `packet_inspector`, `download_prevention`, `enable_blacklist`, `block_suspicious_countries` |
+| `network_monitor` (status mirror, written by the engine) | `mitm_detector`, `download_prevention`, `block_suspicious_countries` |
+| `clipboard_protector`, `anti_phishing`, `enable_blacklist`, `packet_inspector` (gating, §5.3/§6.2/§6.4) | — |
 | Telemetry limits (`telemetry_max_events`, `telemetry_max_file_events`) — applied live | — |
 | Window geometry (`win_x/y/w/h`) | — |
 
 The "saved only" column is the honest ledger of §12 condensed — these
 checkboxes remember your choice for a future version; today nothing acts on
 them.
+
+**Restore defaults**: the Settings page has a **"Reset to defaults..."**
+button (with confirmation) that rewrites `settings.ini` from the built-in
+defaults; the CLI equivalent is `settings reset` (§11). Neither touches your
+quarantine, hash database or list files.
 
 ---
 
@@ -543,7 +574,12 @@ them.
 | Hash DB | `hashdb count` · `hashdb lookup <file>` · `hashdb import <file>` |
 | Quarantine | `quarantine list` · `add <file> <threat>` · `restore <i>` · `delete <i>` · `deleteall` |
 | Shields | `realtime start <dir>` · `realtime stop` · `realtime status` · `net start` · `net stop` · `net status` |
+| Clipboard | `clip start` · `clip stop` · `clip status` · `clip events` · `clip clear` |
 | Firewall | `net block <port>` · `net unblock <port>` · `net blocked <port>` · `net rules` · `net apply` · `net restore` |
+| Blacklist | `net blacklist list` · `add <ip> [country] [reason]` · `remove <ip>` · `save` · `reload` |
+| Phishing | `net phishing list` · `add <domain> [target] [severity]` · `remove <domain>` · `save` · `reload` |
+| Capture | `net capture start [iface]` · `stop` · `status` · `list` · `clear` (root/Admin required) |
+| Settings | `settings show` · `settings reset` (restore defaults) |
 | Integrity | `integrity run` |
 | PUP | `pup scan [--threshold N]` · `pup rules <file>` |
 | Cache | `cache analyze [--min-age N]` · `cache clean [--min-age N] [--extra <dir> --force-extra]` (preview: analyze) |
@@ -577,14 +613,16 @@ misled by a control's label.
 | Filename analyzer | Investigate, CLI | **Implemented** |
 | Real-time monitor | Shields, CLI | **Implemented** |
 | System-dir watchdog | Tools, CLI | **Implemented** |
-| Clipboard monitor | API only | **Stub** — polls and tracks changes, takes no action |
-| Network monitor + suspicious-connection logic | Shields, CLI | **Implemented** |
+| Clipboard protector (events + URL/IP analysis) | Shields, CLI | **Implemented** — read-only; gated by `clipboard_protector` |
+| Network monitor + suspicious-connection logic | Shields, CLI | **Implemented** (Windows IP helper; Linux `/proc/net/tcp{,6}` + pid map) |
 | IP blacklist / phishing list loading + checks | Shields, Investigate | **Implemented** |
+| List management (add/remove/save/reload, auto-load) | Shields, CLI | **Implemented** — persists to `data/blacklist.txt`, `data/phishing.txt` |
 | *Block suspicious countries* | Settings | **Saved only** — no GeoIP code; blacklist `country` column parsed but unused |
 | *MITM detector* | Settings | **Saved only** — no implementation |
 | *Download prevention* | Settings | **Saved only** — no implementation |
-| *Packet inspector* | Settings | **Unwired** — class exists, not reachable from engine/GUI/CLI |
-| *Enable blacklist* / *Anti-phishing* flags | Settings | **Flags unused** — the features themselves work via the loaders |
+| Packet inspector (raw-socket capture + flagging) | Shields, CLI | **Implemented** — requires root (Linux) / Administrator (Windows); gated by `packet_inspector` |
+| *Enable blacklist* / *Anti-phishing* flags | Settings | **Implemented** — they gate blacklist matching / phishing checks respectively |
+| Restore default settings | Settings page, CLI | **Implemented** — "Reset to defaults..." / `settings reset` |
 | Port fortifier (block/apply/restore, exploit list) | Shields, CLI | **Implemented** |
 | Cache cleaner | Tools, CLI | **Implemented** |
 | PUP scanner (behaviour-based, rules, scopes) | Tools, CLI | **Implemented** |

@@ -179,8 +179,9 @@ static void run_list(const std::vector<ListLine>& lines, const char* title,
     }
 }
 
-/* single-line input; Enter accepts (non-empty), Esc cancels */
-static bool run_input(const char* prompt, std::string& out, int maxlen = 200) {
+/* single-line input; Enter accepts (non-empty unless allow_empty), Esc cancels */
+static bool run_input(const char* prompt, std::string& out, int maxlen = 200,
+                      bool allow_empty = false) {
     std::string buf;
     int y = LINES - 2;
     for (;;) {
@@ -192,7 +193,7 @@ static bool run_input(const char* prompt, std::string& out, int maxlen = 200) {
         int ch = wgetch(stdscr);
         if (ch == KEY_RESIZE) continue;
         if (ch == 27) return false;
-        if (ch == 10 || ch == 13 || ch == KEY_ENTER) { out = buf; return !buf.empty(); }
+        if (ch == 10 || ch == 13 || ch == KEY_ENTER) { out = buf; return allow_empty || !buf.empty(); }
         if (ch == KEY_BACKSPACE || ch == 127 || ch == 8) {
             if (!buf.empty()) buf.erase(buf.size() - 1);
             continue;
@@ -475,6 +476,238 @@ static void screen_network() {
         } else {
             if (!run_confirm("Restore all firewall rules?")) continue;
             run_msg(g_eng->fortify_restore_all() ? "all rules restored" : "restore failed");
+        }
+    }
+}
+
+static void screen_clipboard() {
+    static const MenuItem items[] = {
+        {"Start", "begin clipboard monitoring"},
+        {"Stop", "stop clipboard monitoring"},
+        {"Status", "running state and event count"},
+        {"View events", "recent clipboard events"},
+        {"Clear events", "delete all recorded events"},
+    };
+    std::vector<MenuItem> menu(items, items + 5);
+    for (;;) {
+        int sel = run_menu(menu, "Clipboard protection", "Enter=run  Esc/Q=back");
+        if (sel < 0) return;
+        if (sel == 0) {
+            if (!g_eng->state().clipboard_protector) {
+                run_msg("Clipboard protection is disabled - enable it in the GUI settings page first.");
+                continue;
+            }
+            run_msg(g_eng->clipboard_start() ? "clipboard monitor started"
+                                             : "failed to start (see Status for the reason)");
+        } else if (sel == 1) {
+            g_eng->clipboard_stop();
+            run_msg("clipboard monitor stopped");
+        } else if (sel == 2) {
+            ClipboardProtector& cp = g_eng->clipboard();
+            bool running = cp.is_running();
+            std::vector<ListLine> v;
+            v.push_back(LL(std::string("running : ") + (running ? "yes" : "no"),
+                           running ? P_OK : P_WARN, true));
+            char buf[128];
+            snprintf(buf, sizeof buf, "events  : %d recorded", (int)cp.get_recent_events().size());
+            v.push_back(LL(buf));
+            std::string err = cp.last_error();
+            if (!running && !err.empty()) v.push_back(LL("last err: " + err, P_WARN));
+            v.push_back(LL(""));
+            v.push_back(LL("gated on the clipboard_protector setting (GUI settings page)", P_DIM));
+            run_list(v, "Clipboard status");
+        } else if (sel == 3) {
+            std::vector<ClipboardEvent> evs = g_eng->clipboard().get_recent_events();
+            std::vector<ListLine> v;
+            if (evs.empty()) {
+                v.push_back(LL("  (no events recorded)"));
+            } else {
+                for (size_t i = 0; i < evs.size(); i++) {
+                    const ClipboardEvent& e = evs[i];
+                    char buf[192];
+                    if (e.flagged) {
+                        snprintf(buf, sizeof buf, "  [FLAGGED] %s", e.flag_reason.c_str());
+                        v.push_back(LL(buf, P_THREAT, true));
+                    } else {
+                        v.push_back(LL("  [ok] clipboard change", P_OK));
+                    }
+                    snprintf(buf, sizeof buf, "      %s  (%lu byte%s)",
+                             clip(e.preview, COLS - 14).c_str(),
+                             (unsigned long)e.length, e.length == 1 ? "" : "s");
+                    v.push_back(LL(buf, e.flagged ? P_THREAT : P_DIM));
+                }
+            }
+            run_list(v, "Clipboard events");
+        } else {
+            if (!run_confirm("Clear all recorded clipboard events?")) continue;
+            g_eng->clipboard().clear_events();
+            run_msg("clipboard events cleared");
+        }
+    }
+}
+
+static void screen_lists() {
+    static const MenuItem items[] = {
+        {"Browse blacklist", "show blacklisted IPs"},
+        {"Browse phishing", "show phishing domains"},
+        {"Add blacklist entry...", "IP, country, reason"},
+        {"Remove blacklist entry...", "by exact IP"},
+        {"Add phishing entry...", "domain, target site, severity"},
+        {"Remove phishing entry...", "by exact domain"},
+        {"Save lists", "persist both lists to disk"},
+        {"Reload lists", "reload both lists from disk"},
+    };
+    std::vector<MenuItem> menu(items, items + 8);
+    for (;;) {
+        int sel = run_menu(menu, "Network lists", "Enter=run  Esc/Q=back");
+        if (sel < 0) return;
+        if (sel == 0 || sel == 1) {
+            std::vector<ListLine> v;
+            char title[64];
+            if (sel == 0) {
+                const std::vector<BlacklistEntry>& bl = g_eng->network().get_blacklist();
+                if (bl.empty()) v.push_back(LL("  (blacklist is empty)"));
+                for (size_t i = 0; i < bl.size(); i++) {
+                    char buf[256];
+                    snprintf(buf, sizeof buf, "  %-39s  %-20s  %s", bl[i].ip.c_str(),
+                             bl[i].country.empty() ? "-" : bl[i].country.c_str(),
+                             bl[i].reason.empty() ? "-" : bl[i].reason.c_str());
+                    v.push_back(LL(buf, P_THREAT));
+                }
+                snprintf(title, sizeof title, "IP blacklist (%d)", (int)bl.size());
+            } else {
+                const std::vector<PhishingEntry>& ph = g_eng->network().get_phishing_list();
+                if (ph.empty()) v.push_back(LL("  (phishing list is empty)"));
+                for (size_t i = 0; i < ph.size(); i++) {
+                    char buf[256];
+                    snprintf(buf, sizeof buf, "  %-39s  %-20s  severity %d", ph[i].domain.c_str(),
+                             ph[i].target_site.empty() ? "-" : ph[i].target_site.c_str(),
+                             ph[i].severity);
+                    v.push_back(LL(buf, P_WARN));
+                }
+                snprintf(title, sizeof title, "Phishing list (%d)", (int)ph.size());
+            }
+            run_list(v, title);
+        } else if (sel == 2) {
+            std::string ip, country, reason;
+            if (!run_input("blacklist ip: ", ip)) continue;
+            if (!run_input("country (Enter = skip): ", country, 200, true)) continue;
+            if (!run_input("reason (Enter = skip): ", reason, 200, true)) continue;
+            run_msg(g_eng->blacklist_add(ip, country, reason)
+                    ? "blacklisted " + ip : "failed to add " + ip);
+        } else if (sel == 3) {
+            std::string ip;
+            if (!run_input("remove which IP: ", ip)) continue;
+            run_msg(g_eng->blacklist_remove(ip)
+                    ? "removed " + ip + " from the blacklist"
+                    : "IP not found / remove failed");
+        } else if (sel == 4) {
+            std::string domain, target, sev_s;
+            if (!run_input("phishing domain: ", domain)) continue;
+            if (!run_input("target site (Enter = skip): ", target, 200, true)) continue;
+            if (!run_input("severity 1-3 (Enter = 1): ", sev_s, 200, true)) continue;
+            int severity = 1;
+            if (!sev_s.empty()) {
+                severity = (int)Str::atol_(sev_s);
+                if (severity < 1) severity = 1;
+                if (severity > 3) severity = 3;
+            }
+            char buf[96];
+            snprintf(buf, sizeof buf, "%s (severity %d)", domain.c_str(), severity);
+            run_msg(g_eng->phishing_add(domain, target, severity)
+                    ? "added " + std::string(buf) : "failed to add " + domain);
+        } else if (sel == 5) {
+            std::string domain;
+            if (!run_input("remove which domain: ", domain)) continue;
+            run_msg(g_eng->phishing_remove(domain)
+                    ? "removed " + domain + " from the phishing list"
+                    : "domain not found / remove failed");
+        } else if (sel == 6) {
+            bool a = g_eng->blacklist_save();
+            bool b = g_eng->phishing_save();
+            char buf[96];
+            snprintf(buf, sizeof buf, "blacklist save: %s   phishing save: %s",
+                     a ? "ok" : "FAILED", b ? "ok" : "FAILED");
+            run_msg(buf);
+        } else {
+            bool a = g_eng->blacklist_reload();
+            bool b = g_eng->phishing_reload();
+            char buf[96];
+            snprintf(buf, sizeof buf, "blacklist reload: %s   phishing reload: %s",
+                     a ? "ok" : "FAILED", b ? "ok" : "FAILED");
+            run_msg(buf);
+        }
+    }
+}
+
+static void screen_capture() {
+    static const MenuItem items[] = {
+        {"Start", "begin packet capture (root/admin required)"},
+        {"Stop", "stop packet capture"},
+        {"Status", "capturing state and packet count"},
+        {"View packets", "list captured packets"},
+        {"Clear packets", "delete all captured packets"},
+    };
+    std::vector<MenuItem> menu(items, items + 5);
+    for (;;) {
+        int sel = run_menu(menu, "Packet capture", "Enter=run  Esc/Q=back");
+        if (sel < 0) return;
+        if (sel == 0) {
+            if (!g_eng->state().packet_inspector) {
+                run_msg("Packet inspector is disabled - enable it in the GUI settings page first.");
+                continue;
+            }
+            std::string iface;
+            if (!run_input("interface (Enter = all): ", iface, 64, true)) continue;
+            if (g_eng->packet_start(iface)) {
+                run_msg(iface.empty() ? "capturing on all interfaces"
+                                      : "capturing on " + iface);
+            } else {
+                run_msg("capture failed: " + g_eng->packet_inspector().last_error()
+                        + "  (requires root on Linux, Administrator on Windows)");
+            }
+        } else if (sel == 1) {
+            g_eng->packet_stop();
+            run_msg("packet capture stopped");
+        } else if (sel == 2) {
+            PacketInspector& pi = g_eng->packet_inspector();
+            bool cap = g_eng->packet_capturing();
+            std::vector<ListLine> v;
+            v.push_back(LL(std::string("capturing : ") + (cap ? "yes" : "no"),
+                           cap ? P_OK : P_WARN, true));
+            char buf[128];
+            snprintf(buf, sizeof buf, "packets   : %d captured",
+                     (int)pi.get_captured_packets().size());
+            v.push_back(LL(buf));
+            std::string err = pi.last_error();
+            if (!cap && !err.empty()) v.push_back(LL("last err: " + err, P_WARN));
+            v.push_back(LL(""));
+            v.push_back(LL("requires root on Linux / Administrator on Windows", P_DIM));
+            run_list(v, "Packet capture status");
+        } else if (sel == 3) {
+            std::vector<PacketInspector::PacketInfo> pkts =
+                g_eng->packet_inspector().get_captured_packets();
+            std::vector<ListLine> v;
+            if (pkts.empty()) {
+                v.push_back(LL("  (no packets captured)"));
+            } else {
+                for (size_t i = 0; i < pkts.size(); i++) {
+                    const PacketInspector::PacketInfo& p = pkts[i];
+                    char buf[256];
+                    snprintf(buf, sizeof buf, "  %s:%u -> %s:%u  %s  %d B",
+                             p.src_ip.c_str(), (unsigned)p.src_port,
+                             p.dst_ip.c_str(), (unsigned)p.dst_port,
+                             p.protocol.c_str(), p.size);
+                    v.push_back(LL(buf, p.flagged ? P_THREAT : P_OK, p.flagged));
+                    if (p.flagged && !p.flag_reason.empty())
+                        v.push_back(LL("      " + p.flag_reason, P_THREAT));
+                }
+            }
+            run_list(v, "Captured packets");
+        } else {
+            if (!run_confirm("Clear all captured packets?")) continue;
+            g_eng->packet_inspector().clear_captured();
+            run_msg("captured packets cleared");
         }
     }
 }
@@ -1170,6 +1403,9 @@ int main() {
         {"Quarantine",         "list, add, restore, delete"},
         {"Real-time shield",   "start / stop / status"},
         {"Network & firewall", "monitor, port rules, apply / restore"},
+        {"Clipboard",          "clipboard monitoring and event log"},
+        {"Network lists",      "blacklist / phishing list management"},
+        {"Packet capture",     "raw packet capture (root/admin)"},
         {"Integrity",          "protected-file checklist"},
         {"PUP scan",           "potentially unwanted programmes"},
         {"Cache cleaner",      "analyze / clean (preview first)"},
@@ -1185,30 +1421,33 @@ int main() {
         {"Help / About",       "keys and CLI command reference"},
         {"Quit",               ""},
     };
-    std::vector<MenuItem> menu(items, items + 19);
+    std::vector<MenuItem> menu(items, items + 22);
 
     for (;;) {
         int sel = run_menu(menu, "SentinelXP - main menu", "Enter=open  Up/Down=move  Q=quit");
-        if (sel < 0 || sel == 18) break;
+        if (sel < 0 || sel == 21) break;
         switch (sel) {
         case 0:  screen_status(); break;
         case 1:  screen_scan(); break;
         case 2:  screen_quarantine(); break;
         case 3:  screen_realtime(); break;
         case 4:  screen_network(); break;
-        case 5:  screen_integrity(); break;
-        case 6:  screen_pup(); break;
-        case 7:  screen_cache_menu(); break;
-        case 8:  screen_sysdir(); break;
-        case 9:  screen_yara(); break;
-        case 10: screen_sandbox_menu(); break;
-        case 11: screen_peinfo(); break;
-        case 12: screen_filename(); break;
-        case 13: screen_hashtools(); break;
-        case 14: screen_telemetry(); break;
-        case 15: screen_hardening(); break;
-        case 16: screen_tools(); break;
-        case 17: screen_help(); break;
+        case 5:  screen_clipboard(); break;
+        case 6:  screen_lists(); break;
+        case 7:  screen_capture(); break;
+        case 8:  screen_integrity(); break;
+        case 9:  screen_pup(); break;
+        case 10: screen_cache_menu(); break;
+        case 11: screen_sysdir(); break;
+        case 12: screen_yara(); break;
+        case 13: screen_sandbox_menu(); break;
+        case 14: screen_peinfo(); break;
+        case 15: screen_filename(); break;
+        case 16: screen_hashtools(); break;
+        case 17: screen_telemetry(); break;
+        case 18: screen_hardening(); break;
+        case 19: screen_tools(); break;
+        case 20: screen_help(); break;
         }
     }
 

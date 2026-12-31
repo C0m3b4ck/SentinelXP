@@ -97,7 +97,7 @@ all: linux
 
 linux:
 	@$(MAKE) --no-print-directory _build \
-		BUILD_DIR=build/host TARGET=sentinelxp LIBS="-lpthread" \
+		BUILD_DIR=build/host TARGET=sentinelxp LIBS="-lpthread -lX11" \
 		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE"
 
 # --- host GUI (Linux dev build; same code as the Windows GUIs) -------------
@@ -123,7 +123,7 @@ tui:
 		BUILD_DIR=build/host TARGET=sentinelxp-tui \
 		CLI_SRC= TUI_SOURCES="$(wildcard src/tui/*.cpp)" \
 		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE" \
-		LIBS="-lpthread -lncurses"
+		LIBS="-lpthread -lX11 -lncurses"
 
 # --- Windows XP 32-bit -----------------------------------------------------
 win32x86:

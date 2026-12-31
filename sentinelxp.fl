@@ -1,12 +1,12 @@
 # data file for the Fltk User Interface Designer (fluid)
-version 1.0311
+version 1.0110
 header_name {.h}
 code_name {.cxx}
 Function {} {open
 } {
   Fl_Window {} {
     label {SentinelXP 0.2.0 - Core Separation} open
-    xywh {0 0 980 680} type Double visible
+    xywh {2648 1452 980 680} type Double visible
   } {
     Fl_Menu_Bar {} {
       xywh {0 0 980 24} box FL_UP_BOX
@@ -313,6 +313,26 @@ for confirmation; the sandbox defaults to dry-run.}
           }
         }
         Fl_Group {} {
+          label {Clipboard}
+          xywh {0 24 940 508}
+        } {
+          Fl_Light_Button {} {
+            label {Clipboard protection}
+            xywh {12 10 220 28}
+          }
+          Fl_Button {} {
+            label {Clear events}
+            xywh {240 10 120 28}
+          }
+          Fl_Box {} {
+            label {Clipboard protection is disabled - enable it in Settings.}
+            xywh {380 12 560 22} box FL_FLAT_BOX align 20
+          }
+          Fl_Browser {} {
+            xywh {12 46 916 462}
+          }
+        }
+        Fl_Group {} {
           label {Network}
           xywh {0 24 940 508}
         } {
@@ -325,7 +345,7 @@ for confirmation; the sandbox defaults to dry-run.}
             xywh {200 10 110 28}
           }
           Fl_Box {} {
-            label {0 connection(s), 0 suspicious  -  monitor stopped}
+            label {38 connection(s), 0 suspicious  -  monitor stopped}
             xywh {320 12 620 22} box FL_FLAT_BOX align 20
           }
           Fl_Input {} {
@@ -347,11 +367,103 @@ for confirmation; the sandbox defaults to dry-run.}
             xywh {200 78 190 24}
           }
           Fl_Box {} {
-            label {Loaded lists are checked against live connections and URL lookups.}
+            label {Blacklist matching: ON  -  Anti-phishing checks: ON  (toggle in Settings)}
             xywh {400 80 540 20} box FL_FLAT_BOX align 20
           }
           Fl_Browser {} {
             xywh {12 108 916 400}
+          }
+        }
+        Fl_Group {} {
+          label {Lists}
+          xywh {0 24 940 508}
+        } {
+          Fl_Box {} {
+            label {IP blacklist (ip | country | reason):}
+            xywh {12 8 440 20} box FL_FLAT_BOX align 20
+          }
+          Fl_Browser {} {
+            xywh {12 30 440 300}
+          }
+          Fl_Input {} {
+            xywh {12 340 140 24}
+          }
+          Fl_Input {} {
+            xywh {160 340 120 24}
+          }
+          Fl_Input {} {
+            xywh {288 340 164 24}
+          }
+          Fl_Button {} {
+            label {Add}
+            xywh {12 372 90 26}
+          }
+          Fl_Button {} {
+            label {Remove}
+            xywh {110 372 90 26}
+          }
+          Fl_Box {} {
+            label {Phishing domains (domain | target | severity):}
+            xywh {480 8 440 20} box FL_FLAT_BOX align 20
+          }
+          Fl_Browser {} {
+            xywh {480 30 440 300}
+          }
+          Fl_Input {} {
+            xywh {480 340 180 24}
+          }
+          Fl_Input {} {
+            xywh {668 340 130 24}
+          }
+          Fl_Value_Input {} {
+            xywh {806 340 120 24} box FL_DOWN_BOX align 4 minimum 1 maximum 3
+          }
+          Fl_Button {} {
+            label {Add}
+            xywh {480 372 90 26}
+          }
+          Fl_Button {} {
+            label {Remove}
+            xywh {578 372 90 26}
+          }
+          Fl_Button {} {
+            label {Save lists}
+            xywh {12 410 120 26}
+          }
+          Fl_Button {} {
+            label {Reload lists}
+            xywh {140 410 120 26}
+          }
+          Fl_Box {} {
+            label {0 blacklist entries, 0 phishing domains.}
+            xywh {270 412 660 22} box FL_FLAT_BOX align 20
+          }
+        }
+        Fl_Group {} {
+          label {Capture}
+          xywh {0 24 940 508}
+        } {
+          Fl_Input {} {
+            xywh {12 10 200 24}
+          }
+          Fl_Box {} {
+            label {empty = all interfaces}
+            xywh {220 12 200 20} box FL_FLAT_BOX align 20
+          }
+          Fl_Light_Button {} {
+            label {Capturing}
+            xywh {12 42 180 28}
+          }
+          Fl_Button {} {
+            label {Clear}
+            xywh {200 42 110 28}
+          }
+          Fl_Box {} {
+            label {Capture requires root (Linux) / Administrator (Windows).}
+            xywh {330 46 600 20} box FL_FLAT_BOX align 20
+          }
+          Fl_Browser {} {
+            xywh {12 78 916 430}
           }
         }
         Fl_Group {} {

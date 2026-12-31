@@ -18,6 +18,14 @@
  *                   net start | net stop | net status
  *   firewall      : net block <port> | net unblock <port> | net blocked <port>
  *                   net rules | net apply | net restore
+ *   net lists     : net blacklist list | add <ip> [country] [reason]
+ *                   | remove <ip> | save | reload
+ *                   net phishing list | add <domain> [target_site] [severity]
+ *                   | remove <domain> | save | reload
+ *   capture       : net capture start [iface] | stop | status | list | clear
+ *                   (needs root on Linux / Administrator on Windows)
+ *   clipboard     : clip start | stop | status | events | clear
+ *   settings      : settings show | settings reset
  *   integrity     : integrity run
  *   pup           : pup scan [--threshold N] | pup rules <file>
  *   cache         : cache analyze [--min-age N] [--extra <dir> --force-extra]
@@ -65,6 +73,12 @@ static int usage(const char* argv0) {
         "             net start | net stop | net status\n"
         "firewall   : net block <port> | net unblock <port> | net blocked <port>\n"
         "             net rules | net apply | net restore\n"
+        "net lists  : net blacklist list | add <ip> [country] [reason] | remove <ip> | save | reload\n"
+        "             net phishing list | add <domain> [target_site] [severity] | remove <domain> | save | reload\n"
+        "capture    : net capture start [iface] | stop | status | list | clear\n"
+        "             needs root on Linux / Administrator on Windows\n"
+        "clipboard  : clip start | stop | status | events | clear\n"
+        "settings   : settings show | settings reset   (reset restores defaults)\n"
         "integrity  : integrity run\n"
         "pup        : pup scan [--threshold N] | pup rules <file>\n"
         "cache      : cache analyze [--min-age N] | cache clean [--min-age N]\n"
@@ -285,6 +299,162 @@ static int cmd_realtime(SentinelEngine& e, const std::vector<std::string>& args)
     return 2;
 }
 
+static int cmd_net_blacklist(SentinelEngine& e, const std::vector<std::string>& args) {
+    if (args.size() < 2) { std::fprintf(stderr, "net blacklist: missing subcommand\n"); return 2; }
+    if (args[1] == "list") {
+        const std::vector<BlacklistEntry>& bl = e.network().get_blacklist();
+        if (bl.empty()) {
+            std::printf("blacklist is empty (%s)\n", e.blacklist_path().c_str());
+            return 0;
+        }
+        for (size_t i = 0; i < bl.size(); i++) {
+            std::printf("  %-15s  %-12s %s\n", bl[i].ip.c_str(),
+                        bl[i].country.c_str(), bl[i].reason.c_str());
+        }
+        std::printf("%d entr(ies)\n", (int)bl.size());
+        return 0;
+    }
+    if (args[1] == "add") {
+        if (args.size() < 3) { std::fprintf(stderr, "net blacklist add: missing ip\n"); return 2; }
+        std::string country = args.size() > 3 ? args[3] : "";
+        std::string reason  = args.size() > 4 ? args[4] : "";
+        if (!e.blacklist_add(args[2], country, reason)) {
+            std::fprintf(stderr, "net blacklist add: failed to add %s\n", args[2].c_str());
+            return 1;
+        }
+        std::printf("blacklist: added %s (saved to %s)\n", args[2].c_str(),
+                    e.blacklist_path().c_str());
+        return 0;
+    }
+    if (args[1] == "remove") {
+        if (args.size() < 3) { std::fprintf(stderr, "net blacklist remove: missing ip\n"); return 2; }
+        if (!e.blacklist_remove(args[2])) {
+            std::fprintf(stderr, "net blacklist remove: failed to remove %s\n", args[2].c_str());
+            return 1;
+        }
+        std::printf("blacklist: removed %s (saved to %s)\n", args[2].c_str(),
+                    e.blacklist_path().c_str());
+        return 0;
+    }
+    if (args[1] == "save") {
+        if (!e.blacklist_save()) { std::fprintf(stderr, "net blacklist save: failed\n"); return 1; }
+        std::printf("blacklist saved to %s\n", e.blacklist_path().c_str());
+        return 0;
+    }
+    if (args[1] == "reload") {
+        if (!e.blacklist_reload()) { std::fprintf(stderr, "net blacklist reload: failed\n"); return 1; }
+        std::printf("blacklist reloaded from %s (%d entr(ies))\n",
+                    e.blacklist_path().c_str(),
+                    (int)e.network().get_blacklist().size());
+        return 0;
+    }
+    std::fprintf(stderr, "net blacklist: unknown subcommand '%s'\n", args[1].c_str());
+    return 2;
+}
+
+static int cmd_net_phishing(SentinelEngine& e, const std::vector<std::string>& args) {
+    if (args.size() < 2) { std::fprintf(stderr, "net phishing: missing subcommand\n"); return 2; }
+    if (args[1] == "list") {
+        const std::vector<PhishingEntry>& ph = e.network().get_phishing_list();
+        if (ph.empty()) {
+            std::printf("phishing list is empty (%s)\n", e.phishing_path().c_str());
+            return 0;
+        }
+        for (size_t i = 0; i < ph.size(); i++) {
+            std::printf("  %-30s  %-24s severity %d\n", ph[i].domain.c_str(),
+                        ph[i].target_site.c_str(), ph[i].severity);
+        }
+        std::printf("%d entr(ies)\n", (int)ph.size());
+        return 0;
+    }
+    if (args[1] == "add") {
+        if (args.size() < 3) { std::fprintf(stderr, "net phishing add: missing domain\n"); return 2; }
+        std::string target = args.size() > 3 ? args[3] : "";
+        int severity = args.size() > 4 ? (int)Str::atol_(args[4]) : 1;
+        if (!e.phishing_add(args[2], target, severity)) {
+            std::fprintf(stderr, "net phishing add: failed to add %s\n", args[2].c_str());
+            return 1;
+        }
+        std::printf("phishing list: added %s (severity %d, saved to %s)\n",
+                    args[2].c_str(), severity, e.phishing_path().c_str());
+        return 0;
+    }
+    if (args[1] == "remove") {
+        if (args.size() < 3) { std::fprintf(stderr, "net phishing remove: missing domain\n"); return 2; }
+        if (!e.phishing_remove(args[2])) {
+            std::fprintf(stderr, "net phishing remove: failed to remove %s\n", args[2].c_str());
+            return 1;
+        }
+        std::printf("phishing list: removed %s (saved to %s)\n", args[2].c_str(),
+                    e.phishing_path().c_str());
+        return 0;
+    }
+    if (args[1] == "save") {
+        if (!e.phishing_save()) { std::fprintf(stderr, "net phishing save: failed\n"); return 1; }
+        std::printf("phishing list saved to %s\n", e.phishing_path().c_str());
+        return 0;
+    }
+    if (args[1] == "reload") {
+        if (!e.phishing_reload()) { std::fprintf(stderr, "net phishing reload: failed\n"); return 1; }
+        std::printf("phishing list reloaded from %s (%d entr(ies))\n",
+                    e.phishing_path().c_str(),
+                    (int)e.network().get_phishing_list().size());
+        return 0;
+    }
+    std::fprintf(stderr, "net phishing: unknown subcommand '%s'\n", args[1].c_str());
+    return 2;
+}
+
+static int cmd_net_capture(SentinelEngine& e, const std::vector<std::string>& args) {
+    if (args.size() < 2) { std::fprintf(stderr, "net capture: missing subcommand\n"); return 2; }
+    if (args[1] == "start") {
+        std::string iface = args.size() > 2 ? args[2] : "";   /* "" = all interfaces */
+        if (!e.packet_start(iface)) {
+            std::fprintf(stderr, "net capture: failed to start%s%s\n",
+                         e.packet_inspector().last_error().empty() ? "" : ": ",
+                         e.packet_inspector().last_error().c_str());
+            std::fprintf(stderr, "net capture: requires root on Linux / Administrator on Windows\n");
+            return 1;
+        }
+        std::printf("packet capture started%s\n", iface.empty() ? " (all interfaces)" : "");
+        return 0;
+    }
+    if (args[1] == "stop") {
+        e.packet_stop();
+        std::printf("packet capture stopped\n");
+        return 0;
+    }
+    if (args[1] == "status") {
+        std::printf("packet capture: %s\n",
+                    e.packet_capturing() ? "running" : "stopped");
+        std::printf("packets captured: %d\n",
+                    (int)e.packet_inspector().get_captured_packets().size());
+        return 0;
+    }
+    if (args[1] == "list") {
+        std::vector<PacketInspector::PacketInfo> pkts = e.packet_inspector().get_captured_packets();
+        if (pkts.empty()) { std::printf("no packets captured\n"); return 0; }
+        size_t start = pkts.size() > 200 ? pkts.size() - 200 : 0;
+        for (size_t i = start; i < pkts.size(); i++) {
+            const PacketInspector::PacketInfo& p = pkts[i];
+            std::printf("  %s -> %s  %s  %u->%u  %d bytes",
+                        p.src_ip.c_str(), p.dst_ip.c_str(), p.protocol.c_str(),
+                        (unsigned)p.src_port, (unsigned)p.dst_port, p.size);
+            if (p.flagged) std::printf("  [FLAGGED: %s]", p.flag_reason.c_str());
+            std::printf("\n");
+        }
+        std::printf("%d packet(s) shown\n", (int)(pkts.size() - start));
+        return 0;
+    }
+    if (args[1] == "clear") {
+        e.packet_inspector().clear_captured();
+        std::printf("captured packets cleared\n");
+        return 0;
+    }
+    std::fprintf(stderr, "net capture: unknown subcommand '%s'\n", args[1].c_str());
+    return 2;
+}
+
 static int cmd_net(SentinelEngine& e, const std::vector<std::string>& args) {
     if (args.empty()) { std::fprintf(stderr, "net: missing subcommand\n"); return 2; }
 
@@ -348,7 +518,95 @@ static int cmd_net(SentinelEngine& e, const std::vector<std::string>& args) {
         std::fprintf(stderr, "net restore: failed\n");
         return 1;
     }
+    if (args[0] == "blacklist") {
+        return cmd_net_blacklist(e, args);
+    }
+    if (args[0] == "phishing") {
+        return cmd_net_phishing(e, args);
+    }
+    if (args[0] == "capture") {
+        return cmd_net_capture(e, args);
+    }
     std::fprintf(stderr, "net: unknown subcommand '%s'\n", args[0].c_str());
+    return 2;
+}
+
+static int cmd_clip(SentinelEngine& e, const std::vector<std::string>& args) {
+    if (args.empty()) { std::fprintf(stderr, "clip: missing subcommand\n"); return 2; }
+    ClipboardProtector& cp = e.clipboard();
+    if (args[0] == "start") {
+        if (!cp.start()) {
+            std::fprintf(stderr, "clip: failed to start%s%s\n",
+                         cp.last_error().empty() ? "" : ": ", cp.last_error().c_str());
+            return 1;
+        }
+        std::printf("clipboard protector started\n");
+        return 0;
+    }
+    if (args[0] == "stop") {
+        cp.stop();
+        std::printf("clipboard protector stopped\n");
+        return 0;
+    }
+    if (args[0] == "status") {
+        std::printf("clipboard protector: %s\n", cp.is_running() ? "running" : "stopped");
+        std::printf("events recorded     : %d\n", (int)cp.get_recent_events().size());
+        if (!cp.is_running()) {
+            std::string err = cp.last_error();
+            if (!err.empty()) std::printf("last error          : %s\n", err.c_str());
+        }
+        return 0;
+    }
+    if (args[0] == "events") {
+        const std::vector<ClipboardEvent>& evs = cp.get_recent_events();
+        if (evs.empty()) { std::printf("no clipboard events recorded\n"); return 0; }
+        size_t start = evs.size() > 200 ? evs.size() - 200 : 0;
+        for (size_t i = start; i < evs.size(); i++) {
+            const ClipboardEvent& ev = evs[i];
+            std::printf("  %-19s  %s  %lu bytes  %s",
+                        ev.timestamp.c_str(),
+                        ev.flagged ? "[FLAGGED]" : "        ",
+                        (unsigned long)ev.length,
+                        ev.preview.c_str());
+            if (ev.flagged && !ev.flag_reason.empty())
+                std::printf("  (%s)", ev.flag_reason.c_str());
+            std::printf("\n");
+        }
+        std::printf("%d event(s) shown\n", (int)(evs.size() - start));
+        return 0;
+    }
+    if (args[0] == "clear") {
+        cp.clear_events();
+        std::printf("clipboard events cleared\n");
+        return 0;
+    }
+    std::fprintf(stderr, "clip: unknown subcommand '%s'\n", args[0].c_str());
+    return 2;
+}
+
+static int cmd_settings(SentinelEngine& e, const std::vector<std::string>& args) {
+    if (args.empty()) { std::fprintf(stderr, "settings: missing subcommand\n"); return 2; }
+    if (args[0] == "show") {
+        const AppState& st = e.state();
+        std::printf("real_time_protection        = %s\n", st.real_time_protection ? "on" : "off");
+        std::printf("file_monitor                = %s\n", st.file_monitor ? "on" : "off");
+        std::printf("behaviour_blocker           = %s\n", st.behaviour_blocker ? "on" : "off");
+        std::printf("clipboard_protector         = %s\n", st.clipboard_protector ? "on" : "off");
+        std::printf("network_monitor             = %s\n", st.network_monitor ? "on" : "off");
+        std::printf("anti_phishing               = %s\n", st.anti_phishing ? "on" : "off");
+        std::printf("mitm_detector               = %s\n", st.mitm_detector ? "on" : "off");
+        std::printf("packet_inspector            = %s\n", st.packet_inspector ? "on" : "off");
+        std::printf("download_prevention         = %s\n", st.download_prevention ? "on" : "off");
+        std::printf("block_suspicious_countries  = %s\n", st.block_suspicious_countries ? "on" : "off");
+        std::printf("enable_blacklist            = %s\n", st.enable_blacklist ? "on" : "off");
+        return 0;
+    }
+    if (args[0] == "reset") {
+        e.reset_settings();
+        std::printf("Settings reset to defaults and saved.\n");
+        return 0;
+    }
+    std::fprintf(stderr, "settings: unknown subcommand '%s'\n", args[0].c_str());
     return 2;
 }
 
@@ -838,6 +1096,10 @@ int main(int argc, char** argv) {
         rc = cmd_realtime(engine, args);
     } else if (cmd == "net") {
         rc = cmd_net(engine, args);
+    } else if (cmd == "clip") {
+        rc = cmd_clip(engine, args);
+    } else if (cmd == "settings") {
+        rc = cmd_settings(engine, args);
     } else if (cmd == "integrity") {
         rc = cmd_integrity(engine, args);
     } else if (cmd == "pup") {

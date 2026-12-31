@@ -71,13 +71,14 @@ __pycache__/
 # Logs
 logs/
 *.log
-omp --resume 01a2c60f-cd55-7163-b9e4-13f4aeb2047c
 
 # Runtime data written next to the executable
 /settings/
 /quarantine/
 /data/hash_db.txt
 /data/malware_hashes.db
+/data/blacklist.txt
+/data/phishing.txt
 
 # Test output
 /telemetry_test_report.txt

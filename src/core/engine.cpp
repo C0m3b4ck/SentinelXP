@@ -20,6 +20,8 @@ SentinelEngine::SentinelEngine()
       exe_inspector_(state_),
       activity_wiper_(state_),
       rootkit_scanner_(state_),
+      clipboard_(state_),
+      packet_(state_),
       initialized_(false) {
 }
 
@@ -62,6 +64,15 @@ bool SentinelEngine::init(const std::string& app_dir) {
 
     quarantine_.load_quarantine_index();
 
+    /* Clipboard analysis and packet flagging consult the network lists.
+       Auto-load the persisted list files when they exist. */
+    clipboard_.set_network_monitor(&network_);
+    packet_.set_network_monitor(&network_);
+    if (Platform::exists(blacklist_path()))
+        network_.load_blacklist(blacklist_path());
+    if (Platform::exists(phishing_path()))
+        network_.load_phishing_list(phishing_path());
+
     /* Telemetry stays local-only by design.  Given a path it persists there;
        with an empty path it stays in memory only. */
     telemetry_.set_path(Platform::join(Platform::config_dir(), "telemetry.tsv"));
@@ -76,6 +87,8 @@ void SentinelEngine::shutdown() {
 
     realtime_.stop_monitoring();
     network_.stop();
+    packet_.stop_capture();
+    clipboard_.stop();
     sysdir_monitor_.stop();
     scanner_.stop_scan();
 
@@ -111,6 +124,8 @@ std::string SentinelEngine::status_summary() const {
     out += "Quarantine     : " + Str::itoa((long)quarantine_.count()) + " item(s)\n";
     out += "Realtime       : " + std::string(realtime_.is_running() ? "running" : "stopped") + "\n";
     out += "Network monitor: " + std::string(network_.is_running() ? "running" : "stopped") + "\n";
+    out += "Clipboard      : " + std::string(clipboard_.is_running() ? "running" : "stopped") + "\n";
+    out += "Packet capture : " + std::string(packet_.is_capturing() ? "running" : "stopped") + "\n";
     out += "System watchdog: " + std::string(sysdir_monitor_.is_running() ? "running" : "stopped") + "\n";
     out += "Scan results   : " + Str::itoa((long)state_.total_files_scanned) +
            " file(s), " + Str::itoa((long)state_.threats_found) + " threat(s)\n";
@@ -148,6 +163,8 @@ QuarantineManager& SentinelEngine::quarantine() { return quarantine_; }
 IntegrityChecker& SentinelEngine::integrity() { return integrity_; }
 RealtimeMonitor& SentinelEngine::realtime() { return realtime_; }
 NetworkMonitor& SentinelEngine::network() { return network_; }
+ClipboardProtector& SentinelEngine::clipboard() { return clipboard_; }
+PacketInspector& SentinelEngine::packet_inspector() { return packet_; }
 Fortifier& SentinelEngine::fortifier() { return fortifier_; }
 Telemetry& SentinelEngine::telemetry() { return telemetry_; }
 HardeningSurvey& SentinelEngine::survey() { return survey_; }
@@ -249,6 +266,79 @@ bool SentinelEngine::network_stop() {
 
 bool SentinelEngine::network_running() const {
     return network_.is_running();
+}
+
+/* ---- clipboard conveniences ---- */
+
+bool SentinelEngine::clipboard_start() { return clipboard_.start(); }
+bool SentinelEngine::clipboard_stop()  { return clipboard_.stop(); }
+
+bool SentinelEngine::clipboard_running() const {
+    return clipboard_.is_running();
+}
+
+/* ---- packet capture conveniences ---- */
+
+bool SentinelEngine::packet_start(const std::string& interface_name) {
+    return packet_.start_capture(interface_name);
+}
+
+bool SentinelEngine::packet_stop() {
+    return packet_.stop_capture();
+}
+
+bool SentinelEngine::packet_capturing() const {
+    return packet_.is_capturing();
+}
+
+/* ---- network list management conveniences ---- */
+
+std::string SentinelEngine::blacklist_path() const {
+    return Platform::join(Platform::data_dir(), "blacklist.txt");
+}
+
+std::string SentinelEngine::phishing_path() const {
+    return Platform::join(Platform::data_dir(), "phishing.txt");
+}
+
+bool SentinelEngine::blacklist_add(const std::string& ip,
+                                   const std::string& country,
+                                   const std::string& reason) {
+    if (!network_.add_blacklist_entry(ip, country, reason)) return false;
+    return blacklist_save();
+}
+
+bool SentinelEngine::blacklist_remove(const std::string& ip) {
+    if (!network_.remove_blacklist_entry(ip)) return false;
+    return blacklist_save();
+}
+
+bool SentinelEngine::blacklist_save() {
+    return network_.save_blacklist(blacklist_path());
+}
+
+bool SentinelEngine::blacklist_reload() {
+    return network_.load_blacklist(blacklist_path());
+}
+
+bool SentinelEngine::phishing_add(const std::string& domain,
+                                  const std::string& target_site,
+                                  int severity) {
+    if (!network_.add_phishing_entry(domain, target_site, severity)) return false;
+    return phishing_save();
+}
+
+bool SentinelEngine::phishing_remove(const std::string& domain) {
+    if (!network_.remove_phishing_entry(domain)) return false;
+    return phishing_save();
+}
+
+bool SentinelEngine::phishing_save() {
+    return network_.save_phishing_list(phishing_path());
+}
+
+bool SentinelEngine::phishing_reload() {
+    return network_.load_phishing_list(phishing_path());
 }
 
 /* ---- fortifier conveniences ---- */

@@ -76,6 +76,8 @@ public:
     IntegrityChecker& integrity();
     RealtimeMonitor& realtime();
     NetworkMonitor& network();
+    ClipboardProtector& clipboard();
+    PacketInspector& packet_inspector();
     Fortifier& fortifier();
     Telemetry& telemetry();
     HardeningSurvey& survey();
@@ -118,6 +120,32 @@ public:
     bool network_start();
     bool network_stop();
     bool network_running() const;
+
+    /* ---- clipboard conveniences ---- */
+    bool clipboard_start();
+    bool clipboard_stop();
+    bool clipboard_running() const;
+
+    /* ---- packet capture conveniences ---- */
+    bool packet_start(const std::string& interface_name = "");
+    bool packet_stop();
+    bool packet_capturing() const;
+
+    /* ---- network list management conveniences ---- */
+    std::string blacklist_path() const;
+    std::string phishing_path() const;
+    bool blacklist_add(const std::string& ip,
+                       const std::string& country = "",
+                       const std::string& reason = "");
+    bool blacklist_remove(const std::string& ip);
+    bool blacklist_save();
+    bool blacklist_reload();
+    bool phishing_add(const std::string& domain,
+                      const std::string& target_site = "",
+                      int severity = 1);
+    bool phishing_remove(const std::string& domain);
+    bool phishing_save();
+    bool phishing_reload();
 
     /* ---- fortifier conveniences ---- */
     std::vector<PortRule> port_rules() const;
@@ -162,6 +190,8 @@ private:
     RootkitScanner rootkit_scanner_;
     Sandbox sandbox_;
     YaraEngine yara_;
+    ClipboardProtector clipboard_;
+    PacketInspector packet_;
     bool initialized_;
 };
 

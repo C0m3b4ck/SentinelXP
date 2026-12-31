@@ -480,7 +480,7 @@ bool NetworkMonitor::is_blacklisted_ip(const std::string& ip) const {
     return false;
 }
 
-bool NetworkMonitor::check_url(const std::string& url) {
+bool NetworkMonitor::check_url(const std::string& url) const {
     if (!app_state.anti_phishing) return false;
     for (size_t i = 0; i < phishing_list.size(); i++) {
         if (url.find(phishing_list[i].domain) != std::string::npos)
@@ -489,7 +489,7 @@ bool NetworkMonitor::check_url(const std::string& url) {
     return false;
 }
 
-bool NetworkMonitor::check_domain(const std::string& domain) {
+bool NetworkMonitor::check_domain(const std::string& domain) const {
     if (!app_state.anti_phishing) return false;
     for (size_t i = 0; i < phishing_list.size(); i++) {
         if (phishing_list[i].domain == domain)
@@ -538,11 +538,24 @@ bool NetworkMonitor::parse_tcp_endpoint(const std::string& hex_field,
     }
 
     char buf[64];
+#ifdef _WIN32
+    /* The Windows connection list comes from GetTcpTable, so this path is
+       compile-only on Windows; format without inet_ntop there. */
     if (ipv6) {
-        if (!inet_ntop(AF_INET6, bytes, buf, sizeof(buf))) return false;
+        snprintf(buf, sizeof(buf),
+                 "%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:%02x%02x:"
+                 "%02x%02x:%02x%02x:%02x%02x",
+                 bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5],
+                 bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11],
+                 bytes[12], bytes[13], bytes[14], bytes[15]);
     } else {
-        if (!inet_ntop(AF_INET, bytes, buf, sizeof(buf))) return false;
+        snprintf(buf, sizeof(buf), "%u.%u.%u.%u",
+                 bytes[0], bytes[1], bytes[2], bytes[3]);
     }
+#else
+    if (!inet_ntop(ipv6 ? AF_INET6 : AF_INET, bytes, buf, sizeof(buf)))
+        return false;
+#endif
     ip = buf;
     return true;
 }
@@ -609,6 +622,11 @@ void NetworkMonitor::parse_proc_net_tcp(const std::string& content,
 PacketInspector::PacketInspector(AppState& state)
     : app_state(state), capturing(false), packets_mutex(NULL),
       max_packets_(5000), net_(NULL), use_ethernet_(false)
+#ifdef _WIN32
+    , capture_sock_(NULL)
+#else
+    , capture_fd_(-1)
+#endif
 {
 #ifdef _WIN32
     CRITICAL_SECTION* cs = new CRITICAL_SECTION;
@@ -658,23 +676,13 @@ DWORD WINAPI PacketInspector::capture_thread_func(LPVOID param) {
 }
 
 void PacketInspector::capture_loop() {
-    SOCKET s = socket(AF_INET, SOCK_RAW, IPPROTO_IP);
-    if (s == INVALID_SOCKET) {
-        int err = WSAGetLastError();
-        if (err == WSAEACCES || err == WSAEPROTONOSUPPORT)
-            last_error_ = "Packet capture requires Administrator privileges";
-        else {
-            char buf[80];
-            snprintf(buf, sizeof(buf),
-                     "Cannot open raw socket (error %d)", err);
-            last_error_ = buf;
-        }
+    /* The raw socket is opened and validated in start_capture() so that
+       privilege failures reach the caller; this loop only reads. */
+    if (capture_sock_ == NULL) {
         capturing = false;
         return;
     }
-
-    DWORD tv = 500;   /* ms: keeps stop() responsive */
-    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof(tv));
+    SOCKET s = (SOCKET)capture_sock_;
 
     unsigned char buf[65536];
     while (capturing) {
@@ -692,6 +700,7 @@ void PacketInspector::capture_loop() {
         }
     }
     closesocket(s);
+    capture_sock_ = NULL;
 }
 
 bool PacketInspector::start_capture(const std::string& interface_name) {
@@ -702,14 +711,36 @@ bool PacketInspector::start_capture(const std::string& interface_name) {
         return false;
     }
     last_error_.clear();
-    capturing = true;
 
+    /* Open and validate the raw socket here so permission failures are
+       reported to the caller instead of dying silently in the thread. */
+    SOCKET s = socket(AF_INET, SOCK_RAW, IPPROTO_IP);
+    if (s == INVALID_SOCKET) {
+        int err = WSAGetLastError();
+        if (err == WSAEACCES || err == WSAEPROTONOSUPPORT)
+            last_error_ = "Packet capture requires Administrator privileges";
+        else {
+            char msg[80];
+            snprintf(msg, sizeof(msg),
+                     "Cannot open raw socket (error %d)", err);
+            last_error_ = msg;
+        }
+        return false;
+    }
+
+    DWORD tv = 500;   /* ms: keeps stop() responsive */
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof(tv));
+    capture_sock_ = (void*)s;
+
+    capturing = true;
     WSADATA wsa;
     WSAStartup(MAKEWORD(2, 2), &wsa);
     stop_event = CreateEvent(NULL, TRUE, FALSE, NULL);
     capture_thread = CreateThread(NULL, 0, capture_thread_func, this, 0, NULL);
     if (!capture_thread) {
         capturing = false;
+        closesocket(s);
+        capture_sock_ = NULL;
         WSACleanup();
         return false;
     }
@@ -740,45 +771,13 @@ void* PacketInspector::capture_thread_func(void* param) {
 }
 
 void PacketInspector::capture_loop() {
-    int fd = -1;
-    use_ethernet_ = false;
-
-    if (!interface_.empty()) {
-        fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
-        if (fd >= 0) {
-            struct sockaddr_ll sa;
-            memset(&sa, 0, sizeof(sa));
-            sa.sll_family = AF_PACKET;
-            sa.sll_protocol = htons(ETH_P_ALL);
-            sa.sll_ifindex = (int)if_nametoindex(interface_.c_str());
-            if (sa.sll_ifindex == 0 ||
-                bind(fd, (struct sockaddr*)&sa, sizeof(sa)) < 0) {
-                close(fd);
-                fd = -1;
-            }
-        }
-        if (fd >= 0) use_ethernet_ = true;
-    }
-
+    /* The raw socket is opened and validated in start_capture() so that
+       privilege failures reach the caller; this loop only reads. */
+    int fd = capture_fd_;
     if (fd < 0) {
-        /* No (valid) interface binding: capture everything at IP level. */
-        fd = socket(AF_INET, SOCK_RAW, IPPROTO_IP);
-        use_ethernet_ = false;
-    }
-
-    if (fd < 0) {
-        if (errno == EACCES || errno == EPERM)
-            last_error_ = "Packet capture requires root privileges (run as root)";
-        else
-            last_error_ = "Cannot open raw socket";
         capturing = false;
         return;
     }
-
-    struct timeval tv;
-    tv.tv_sec = 0;
-    tv.tv_usec = 500000;   /* keeps stop() responsive */
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 
     unsigned char buf[65536];
     while (capturing && !stop_flag) {
@@ -799,6 +798,7 @@ void PacketInspector::capture_loop() {
         }
     }
     close(fd);
+    capture_fd_ = -1;
 }
 
 bool PacketInspector::start_capture(const std::string& interface_name) {
@@ -809,10 +809,52 @@ bool PacketInspector::start_capture(const std::string& interface_name) {
     }
     last_error_.clear();
     interface_ = interface_name;
+
+    /* Open and validate the raw socket here so permission failures are
+       reported to the caller instead of dying silently in the thread. */
+    int fd = -1;
+    use_ethernet_ = false;
+    if (!interface_.empty()) {
+        fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
+        if (fd >= 0) {
+            struct sockaddr_ll sa;
+            memset(&sa, 0, sizeof(sa));
+            sa.sll_family = AF_PACKET;
+            sa.sll_protocol = htons(ETH_P_ALL);
+            sa.sll_ifindex = (int)if_nametoindex(interface_.c_str());
+            if (sa.sll_ifindex == 0 ||
+                bind(fd, (struct sockaddr*)&sa, sizeof(sa)) < 0) {
+                close(fd);
+                fd = -1;
+            }
+        }
+        if (fd >= 0) use_ethernet_ = true;
+    }
+    if (fd < 0) {
+        /* No (valid) interface binding: capture everything at IP level. */
+        fd = socket(AF_INET, SOCK_RAW, IPPROTO_IP);
+        use_ethernet_ = false;
+    }
+    if (fd < 0) {
+        if (errno == EACCES || errno == EPERM || errno == EPROTONOSUPPORT)
+            last_error_ = "Packet capture requires root privileges (run as root)";
+        else
+            last_error_ = "Cannot open raw socket";
+        return false;
+    }
+
+    struct timeval tv;
+    tv.tv_sec = 0;
+    tv.tv_usec = 500000;   /* keeps stop() responsive */
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    capture_fd_ = fd;
+
     capturing = true;
     stop_flag = false;
     if (pthread_create(&capture_thread, NULL, capture_thread_func, this) != 0) {
         capturing = false;
+        close(capture_fd_);
+        capture_fd_ = -1;
         return false;
     }
     return true;
@@ -883,16 +925,17 @@ bool PacketInspector::parse_ethernet_frame(const unsigned char* data, int len,
                                            PacketInfo& out) {
     if (!data || len < 14) return false;
     int offset = 12;
-    int ethertype = ((int)data[12] << 8) | data[13];
+    int ethertype = ((int)data[offset] << 8) | data[offset + 1];
 
-    /* skip 802.1Q / 802.1ad VLAN tags */
-    while ((ethertype == 0x8100 || ethertype == 0x88A8) && len >= offset + 4) {
+    /* skip 802.1Q / 802.1ad VLAN tags: [tag id][TCI][inner ethertype] */
+    while ((ethertype == 0x8100 || ethertype == 0x88A8) && len >= offset + 6) {
         offset += 4;
         ethertype = ((int)data[offset] << 8) | data[offset + 1];
     }
     if (ethertype != 0x0800) return false;   /* not IPv4 */
 
-    return parse_ip_packet(data + offset, len - offset, out);
+    /* IPv4 payload starts after the 2 ethertype bytes */
+    return parse_ip_packet(data + offset + 2, len - offset - 2, out);
 }
 
 bool PacketInspector::parse_ip_packet(const unsigned char* data, int len,

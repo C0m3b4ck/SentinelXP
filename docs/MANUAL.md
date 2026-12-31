@@ -637,5 +637,38 @@ misled by a control's label.
 
 ---
 
+## 13. Advanced: editing the GUI layout
+
+`sentinelxp.fl` (repository root) is a FLUID design snapshot of the live GUI.
+The GUI itself builds its widgets programmatically in C++ (`src/gui/*.cpp`);
+the `.fl` file exists so layouts can be inspected and rearranged visually.
+
+1. **Regenerate the snapshot** from the current GUI:
+
+   ```sh
+   make fl          # or: ./sentinelxp-gui --export-fl sentinelxp.fl
+   ```
+
+2. **Edit it with FLUID 1.1.10** — the version matching the vendored FLTK the
+   GUI links against (`third_party/fltk-1.1.10`):
+
+   ```sh
+   ~/.local/bin/fluid-1.1.10 sentinelxp.fl
+   ```
+
+   (The system-wide `fluid` 1.3.x also opens the file; 1.1.10 is the exact
+   match. Both were verified against the committed `sentinelxp.fl`.)
+
+3. **Check the result** by generating code from it:
+
+   ```sh
+   ~/.local/bin/fluid-1.1.10 -c sentinelxp.fl   # writes sentinelxp.cxx/.h
+   ```
+
+Layout changes made in fluid are the design reference: apply them to the
+widget builders in `src/gui/*.cpp`, rebuild, and re-export the snapshot.
+
+---
+
 *Generated from source at version 0.2.0 ("Core Separation"). When a feature's
 status changes, update §12 in the same commit.*

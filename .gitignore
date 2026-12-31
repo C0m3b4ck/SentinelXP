@@ -71,6 +71,7 @@ __pycache__/
 # Logs
 logs/
 *.log
+omp --resume 01a2c60f-cd55-7163-b9e4-13f4aeb2047c
 
 # Runtime data written next to the executable
 /settings/

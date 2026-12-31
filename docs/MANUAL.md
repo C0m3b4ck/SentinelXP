@@ -659,6 +659,14 @@ the `.fl` file exists so layouts can be inspected and rearranged visually.
    (The system-wide `fluid` 1.3.x also opens the file; 1.1.10 is the exact
    match. Both were verified against the committed `sentinelxp.fl`.)
 
+   On a machine that doesn't have it yet (e.g. an MX Linux laptop), build it
+   from the official FLTK 1.1.10 sources with the helper script — it installs
+   to `~/.local/bin/fluid-1.1.10` and never modifies your FLTK tree:
+
+   ```sh
+   tools/build-fluid-1.1.10.sh        # auto-detects the FLTK 1.1.10 tree
+   ```
+
 3. **Check the result** by generating code from it:
 
    ```sh

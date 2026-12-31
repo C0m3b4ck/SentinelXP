@@ -34,6 +34,7 @@ struct ConnectionInfo {
     std::string remote_addr;
     unsigned short remote_port;
     std::string state;
+    unsigned long socket_inode;   /* POSIX: socket inode for pid resolution */
 };
 
 struct IntegrityResult {

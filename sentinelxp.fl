@@ -1,26 +1,26 @@
 # data file for the Fltk User Interface Designer (fluid)
-version 1.0110
-header_name {.h}
+version 1.0110 
+header_name {.h} 
 code_name {.cxx}
 Function {} {open
 } {
   Fl_Window {} {
-    label {SentinelXP 0.2.0 - Core Separation} open
-    xywh {2648 1452 980 680} type Double visible
+    label {SentinelXP Beta 0.2.0} open
+    xywh {74 98 980 510} type Double visible
   } {
-    Fl_Menu_Bar {} {
-      xywh {0 0 980 24} box FL_UP_BOX
+    Fl_Menu_Bar {} {open
+      xywh {0 0 980 24}
     } {
       Submenu {} {
         label {&File} open
         xywh {0 0 100 20}
       } {
         MenuItem {} {
-          label {&Save settings} open
+          label {&Save settings}
           xywh {0 0 100 20}
         }
         MenuItem {} {
-          label {E&xit} open
+          label {E&xit}
           xywh {0 0 100 20}
         }
       }
@@ -29,88 +29,84 @@ Function {} {open
         xywh {0 0 100 20}
       } {
         MenuItem {} {
-          label {&About SentinelXP} open
+          label {&About SentinelXP}
           xywh {0 0 100 20}
         }
       }
     }
-    Fl_Group {} {
-      xywh {0 24 980 34} box FL_THIN_UP_BOX
+    Fl_Group {} {open
+      xywh {0 4 980 30} box THIN_UP_BOX
     } {
       Fl_Button {} {
-        label {Back}
+        label Back
         xywh {8 4 64 26}
       }
       Fl_Button {} {
-        label {Forward}
+        label Forward
         xywh {76 4 76 26}
       }
       Fl_Light_Button {} {
-        label {Home}
-        xywh {168 4 96 26}
+        label Home
+        xywh {155 4 109 26}
       }
       Fl_Light_Button {} {
-        label {Scan}
+        label Scan
         xywh {268 4 96 26}
       }
       Fl_Light_Button {} {
-        label {Quarantine}
+        label Quarantine
         xywh {368 4 96 26}
       }
       Fl_Light_Button {} {
-        label {Shields}
+        label Shields
         xywh {468 4 96 26}
       }
       Fl_Light_Button {} {
-        label {Tools}
+        label Tools
         xywh {568 4 96 26}
       }
       Fl_Light_Button {} {
-        label {Investigate}
+        label Investigate
         xywh {668 4 96 26}
       }
       Fl_Light_Button {} {
-        label {Settings}
+        label Settings
         xywh {768 4 96 26}
       }
       Fl_Light_Button {} {
-        label {About}
-        xywh {868 4 96 26}
+        label About
+        xywh {868 4 107 26}
       }
     }
     Fl_Group {} {
-      xywh {8 60 964 594}
+      xywh {0 54 980 600} hide
     } {
       Fl_Box {} {
-        label {SentinelXP 0.2.0  -  "Core Separation"}
-        xywh {20 14 900 34} box FL_FLAT_BOX align 20 labelsize 18 labelfont FL_HELVETICA_BOLD
-      }
-      Fl_Box {} {
-        label {Target platform: POSIX (Linux)}
-        xywh {20 48 900 20} box FL_FLAT_BOX align 20 labelsize 12
+        label {SentinelXP Beta 0.2.0}
+        xywh {20 391 900 34} box FLAT_BOX labelsize 18 align 20
       }
       Fl_Box {} {
         label {Protection status:}
-        xywh {20 84 300 20} box FL_FLAT_BOX align 20
+        xywh {20 84 300 20} box FLAT_BOX align 20
       }
       Fl_Box {} {
         label {Real-time
 OFF}
-        xywh {20 108 180 64} box FL_FLAT_BOX align 16 labelsize 13 color FL_RED
+        xywh {20 108 180 64} box FLAT_BOX color 32 labelsize 13 align 16
       }
       Fl_Box {} {
         label {Network
 OFF}
-        xywh {212 108 180 64} box FL_FLAT_BOX align 16 labelsize 13 color FL_RED
+        xywh {212 108 180 64} box FLAT_BOX color 32 labelsize 13 align 16
       }
       Fl_Box {} {
         label {Watchdog
 OFF}
-        xywh {404 108 180 64} box FL_FLAT_BOX align 16 labelsize 13 color FL_RED
+        xywh {404 108 180 64} box FLAT_BOX color 32 labelsize 13 align 16
       }
       Fl_Box {} {
         label {Files scanned: 0      Threats found: 0      Quarantined: 0}
-        xywh {20 188 564 64} box FL_UP_BOX align 20
+        xywh {20 188 564 64} box UP_BOX align 20
       }
       Fl_Button {} {
         label {Toggle real-time protection}
@@ -129,7 +125,7 @@ OFF}
         xywh {620 222 155 30}
       }
       Fl_Button {} {
-        label {Settings}
+        label Settings
         xywh {785 222 155 30}
       }
       Fl_Box {} {
@@ -141,375 +137,371 @@ analysis sandbox.
 
 Use the toolbar above to navigate.  Destructive actions always ask
 for confirmation; the sandbox defaults to dry-run.}
-        xywh {20 268 920 120} box FL_FLAT_BOX align 21 labelsize 12
+        xywh {20 268 920 120} box FLAT_BOX labelsize 12 align 21
       }
     }
     Fl_Group {} {
-      xywh {8 60 964 594}
+      xywh {0 36 980 619} hide
     } {
       Fl_Box {} {
-        label {Scan}
-        xywh {12 8 900 22} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+        label Scan
+        xywh {480 41 63 20} box FLAT_BOX labelsize 25 align 20
       }
-      Fl_Group {} {
-        xywh {12 36 560 30}
+      Fl_Group {} {open
+        xywh {0 40 315 26}
       } {
         Fl_Round_Button {} {
-          label {Quick}
-          xywh {0 0 110 24}
+          label Quick
+          xywh {10 40 110 22} down_box ROUND_DOWN_BOX
         }
         Fl_Round_Button {} {
           label {Full system}
-          xywh {114 0 110 24}
+          xywh {110 40 110 25} down_box ROUND_DOWN_BOX
         }
         Fl_Round_Button {} {
           label {Custom...}
-          xywh {228 0 110 24}
+          xywh {225 40 90 26} down_box ROUND_DOWN_BOX
         }
       }
       Fl_Box {} {
         label {Options:}
-        xywh {12 66 90 20} box FL_FLAT_BOX align 20
+        xywh {12 67 90 20} box FLAT_BOX align 20
       }
       Fl_Check_Button {} {
         label {Hidden files}
-        xywh {100 64 150 22}
+        xywh {100 65 150 22} down_box DOWN_BOX
       }
       Fl_Check_Button {} {
-        label {Archives}
-        xywh {252 64 120 22}
+        label Archives
+        xywh {252 65 120 22} down_box DOWN_BOX
       }
       Fl_Check_Button {} {
         label {PE heuristics}
-        xywh {374 64 170 22}
+        xywh {374 65 170 22} down_box DOWN_BOX
       }
       Fl_Check_Button {} {
         label {Fuzzy hashing}
-        xywh {546 64 150 22}
+        xywh {546 65 150 22} down_box DOWN_BOX
       }
       Fl_Check_Button {} {
         label {Auto-quarantine threats}
-        xywh {698 64 190 22}
+        xywh {698 65 190 22} down_box DOWN_BOX
       }
       Fl_Input {} {
-        xywh {12 98 480 24}
+        xywh {12 99 480 24}
       }
       Fl_Check_Button {} {
-        label {recursive}
-        xywh {500 98 130 24}
+        label recursive
+        xywh {500 99 130 24} down_box DOWN_BOX
       }
       Fl_Button {} {
         label {Browse...}
-        xywh {636 98 90 24}
+        xywh {636 99 90 24}
       }
       Fl_Button {} {
         label {Start scan}
-        xywh {12 130 130 28}
+        xywh {12 131 130 28}
       }
       Fl_Button {} {
-        label {Stop}
-        xywh {150 130 130 28}
+        label Stop
+        xywh {150 131 130 28}
       }
       Fl_Progress {} {
-        xywh {288 132 400 22}
+        xywh {288 133 400 22}
       }
       Fl_Box {} {
-        xywh {12 162 690 20} box FL_FLAT_BOX align 20 labelsize 11
+        xywh {12 163 690 20} box FLAT_BOX labelsize 11 align 20
       }
       Fl_Box {} {
         label {Files scanned: 0    Threats: 0}
-        xywh {12 184 690 20} box FL_FLAT_BOX align 20
+        xywh {12 185 690 20} box FLAT_BOX align 20
       }
       Fl_Box {} {
         label {Threats and review-only findings appear below; clean files are not listed.}
-        xywh {12 208 940 20} box FL_FLAT_BOX align 20 labelsize 11
+        xywh {12 209 940 20} box FLAT_BOX labelsize 11 align 20
       }
       Fl_Browser {} {
-        xywh {12 232 940 216}
+        xywh {12 233 940 216}
       }
       Fl_Box {} {
         label {Select an entry to see details.}
-        xywh {12 456 620 110} box FL_UP_BOX align 21 labelsize 11
+        xywh {12 457 620 110} box UP_BOX labelsize 11 align 21
       }
       Fl_Button {} {
         label {Quarantine...}
-        xywh {644 456 150 30}
+        xywh {644 457 150 30}
       }
       Fl_Button {} {
         label {Re-scan file}
-        xywh {802 456 150 30}
+        xywh {802 457 150 30}
       }
     }
     Fl_Group {} {
-      xywh {8 60 964 594}
+      xywh {0 32 1010 623} hide
     } {
       Fl_Box {} {
-        label {Quarantine}
-        xywh {12 8 900 22} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+        label Quarantine
+        xywh {685 32 75 28} box FLAT_BOX align 20
       }
       Fl_Box {} {
         label {Files moved here by scans or by you.  Restoring puts a file back where it was; deleting removes it permanently.}
-        xywh {12 34 940 20} box FL_FLAT_BOX align 20 labelsize 11
+        xywh {4 36 521 19} box FLAT_BOX labelsize 11 align 20
       }
       Fl_Browser {} {
-        xywh {12 60 940 330}
+        xywh {4 61 940 330}
       }
       Fl_Box {} {
         label {Select an item to see details.}
-        xywh {12 400 620 120} box FL_UP_BOX align 21 labelsize 11
+        xywh {4 401 620 120} box UP_BOX labelsize 11 align 21
       }
       Fl_Button {} {
         label {Restore...}
-        xywh {644 400 150 30}
+        xywh {636 401 150 30}
       }
       Fl_Button {} {
         label {Delete...}
-        xywh {802 400 150 30}
+        xywh {794 401 150 30}
       }
       Fl_Button {} {
         label {Delete all...}
-        xywh {644 438 150 30}
+        xywh {636 439 150 30}
       }
       Fl_Button {} {
-        label {Refresh}
-        xywh {802 438 150 30}
+        label Refresh
+        xywh {794 439 150 30}
       }
     }
     Fl_Group {} {
-      xywh {8 60 964 594}
+      xywh {0 4 1035 721} hide
     } {
-      Fl_Box {} {
-        label {Shields}
-        xywh {12 4 900 22} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
-      }
-      Fl_Tabs {} {
-        xywh {12 30 940 532}
+      Fl_Tabs {} {open
+        xywh {0 53 980 604}
       } {
         Fl_Group {} {
           label {Real-time}
-          xywh {0 24 940 508}
+          xywh {0 53 930 522}
         } {
           Fl_Input {} {
-            xywh {12 10 620 24}
+            xywh {2 53 620 24}
           }
           Fl_Box {} {
             label {Directory to watch:}
-            xywh {640 12 200 20} box FL_FLAT_BOX align 20
+            xywh {630 55 200 20} box FLAT_BOX align 20
           }
           Fl_Light_Button {} {
             label {Real-time protection}
-            xywh {12 42 180 28}
+            xywh {2 85 180 28}
           }
           Fl_Button {} {
-            label {Refresh}
-            xywh {200 42 110 28}
+            label Refresh
+            xywh {190 85 110 28}
           }
           Fl_Button {} {
             label {Clear events}
-            xywh {318 42 110 28}
+            xywh {308 85 110 28}
           }
           Fl_Browser {} {
-            xywh {12 78 916 430}
+            xywh {2 121 916 430}
           }
         }
         Fl_Group {} {
-          label {Clipboard}
-          xywh {0 24 940 508}
+          label Clipboard
+          xywh {30 148 900 429} hide
         } {
           Fl_Light_Button {} {
             label {Clipboard protection}
-            xywh {12 10 220 28}
+            xywh {30 148 192 0}
           }
           Fl_Button {} {
             label {Clear events}
-            xywh {240 10 120 28}
+            xywh {230 148 120 0}
           }
           Fl_Box {} {
             label {Clipboard protection is disabled - enable it in Settings.}
-            xywh {380 12 560 22} box FL_FLAT_BOX align 20
+            xywh {370 148 560 0} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 46 916 462}
+            xywh {30 148 888 405}
           }
         }
         Fl_Group {} {
-          label {Network}
-          xywh {0 24 940 508}
+          label Network
+          xywh {30 148 900 429} hide
         } {
           Fl_Light_Button {} {
             label {Network monitor}
-            xywh {12 10 180 28}
+            xywh {30 148 152 0}
           }
           Fl_Button {} {
-            label {Refresh}
-            xywh {200 10 110 28}
+            label Refresh
+            xywh {190 148 110 0}
           }
           Fl_Box {} {
             label {38 connection(s), 0 suspicious  -  monitor stopped}
-            xywh {320 12 620 22} box FL_FLAT_BOX align 20
+            xywh {310 148 620 0} box FLAT_BOX align 20
           }
           Fl_Input {} {
-            xywh {12 46 480 24}
+            xywh {30 148 452 0}
           }
           Fl_Button {} {
             label {Check URL/domain}
-            xywh {500 46 130 24}
+            xywh {490 148 130 0}
           }
           Fl_Box {} {
-            xywh {640 48 300 20} box FL_FLAT_BOX align 20
+            xywh {630 148 300 0} box FLAT_BOX align 20
           }
           Fl_Button {} {
             label {Load IP blacklist...}
-            xywh {12 78 180 24}
+            xywh {30 148 152 0}
           }
           Fl_Button {} {
             label {Load phishing list...}
-            xywh {200 78 190 24}
+            xywh {190 148 190 0}
           }
           Fl_Box {} {
             label {Blacklist matching: ON  -  Anti-phishing checks: ON  (toggle in Settings)}
-            xywh {400 80 540 20} box FL_FLAT_BOX align 20
+            xywh {390 148 540 0} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 108 916 400}
+            xywh {30 153 888 400}
           }
         }
         Fl_Group {} {
-          label {Lists}
-          xywh {0 24 940 508}
+          label Lists
+          xywh {30 148 900 429} hide
         } {
           Fl_Box {} {
             label {IP blacklist (ip | country | reason):}
-            xywh {12 8 440 20} box FL_FLAT_BOX align 20
+            xywh {30 148 412 0} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 30 440 300}
+            xywh {30 148 412 227}
           }
           Fl_Input {} {
-            xywh {12 340 140 24}
+            xywh {30 385 112 24}
           }
           Fl_Input {} {
-            xywh {160 340 120 24}
+            xywh {150 385 120 24}
           }
           Fl_Input {} {
-            xywh {288 340 164 24}
+            xywh {278 385 164 24}
           }
           Fl_Button {} {
-            label {Add}
-            xywh {12 372 90 26}
+            label Add
+            xywh {30 417 62 26}
           }
           Fl_Button {} {
-            label {Remove}
-            xywh {110 372 90 26}
+            label Remove
+            xywh {100 417 90 26}
           }
           Fl_Box {} {
             label {Phishing domains (domain | target | severity):}
-            xywh {480 8 440 20} box FL_FLAT_BOX align 20
+            xywh {470 148 440 0} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {480 30 440 300}
+            xywh {470 148 440 227}
           }
           Fl_Input {} {
-            xywh {480 340 180 24}
+            xywh {470 385 180 24}
           }
           Fl_Input {} {
-            xywh {668 340 130 24}
+            xywh {658 385 130 24}
           }
           Fl_Value_Input {} {
-            xywh {806 340 120 24} box FL_DOWN_BOX align 4 minimum 1 maximum 3
+            xywh {796 385 120 24} minimum 1 maximum 3
           }
           Fl_Button {} {
-            label {Add}
-            xywh {480 372 90 26}
+            label Add
+            xywh {470 417 90 26}
           }
           Fl_Button {} {
-            label {Remove}
-            xywh {578 372 90 26}
+            label Remove
+            xywh {568 417 90 26}
           }
           Fl_Button {} {
             label {Save lists}
-            xywh {12 410 120 26}
+            xywh {30 455 92 26}
           }
           Fl_Button {} {
             label {Reload lists}
-            xywh {140 410 120 26}
+            xywh {130 455 120 26}
           }
           Fl_Box {} {
             label {0 blacklist entries, 0 phishing domains.}
-            xywh {270 412 660 22} box FL_FLAT_BOX align 20
+            xywh {260 457 660 22} box FLAT_BOX align 20
           }
         }
         Fl_Group {} {
-          label {Capture}
-          xywh {0 24 940 508}
+          label Capture
+          xywh {30 148 900 429} hide
         } {
           Fl_Input {} {
-            xywh {12 10 200 24}
+            xywh {30 148 172 0}
           }
           Fl_Box {} {
             label {empty = all interfaces}
-            xywh {220 12 200 20} box FL_FLAT_BOX align 20
+            xywh {210 148 200 0} box FLAT_BOX align 20
           }
           Fl_Light_Button {} {
-            label {Capturing}
-            xywh {12 42 180 28}
+            label Capturing
+            xywh {30 148 152 0}
           }
           Fl_Button {} {
-            label {Clear}
-            xywh {200 42 110 28}
+            label Clear
+            xywh {190 148 110 0}
           }
           Fl_Box {} {
             label {Capture requires root (Linux) / Administrator (Windows).}
-            xywh {330 46 600 20} box FL_FLAT_BOX align 20
+            xywh {320 148 600 0} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 78 916 430}
+            xywh {30 148 888 405}
           }
         }
         Fl_Group {} {
-          label {Ports}
-          xywh {0 24 940 508}
+          label Ports
+          xywh {30 148 900 429} hide
         } {
           Fl_Box {} {
             label {Rule list (port | name | state | description):}
-            xywh {12 8 400 20} box FL_FLAT_BOX align 20
+            xywh {30 148 372 0} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 30 620 200}
+            xywh {30 148 592 127}
           }
           Fl_Box {} {
             label {Exploit / patch status:}
-            xywh {12 238 400 20} box FL_FLAT_BOX align 20
+            xywh {30 283 372 20} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 260 620 240}
+            xywh {30 305 592 240}
           }
           Fl_Value_Input {} {
-            xywh {648 30 100 24} box FL_DOWN_BOX align 4 minimum 1 maximum 65535
+            xywh {638 148 100 0} minimum 1 maximum 65535
           }
           Fl_Box {} {
             label {Port number:}
-            xywh {756 32 100 20} box FL_FLAT_BOX align 20
+            xywh {746 148 100 0} box FLAT_BOX align 20
           }
           Fl_Button {} {
             label {Block port}
-            xywh {648 62 140 26}
+            xywh {638 148 140 0}
           }
           Fl_Button {} {
             label {Unblock port}
-            xywh {796 62 140 26}
+            xywh {786 148 140 0}
           }
           Fl_Button {} {
             label {Apply all rules...}
-            xywh {648 96 140 26}
+            xywh {638 148 140 19}
           }
           Fl_Button {} {
             label {Restore all...}
-            xywh {796 96 140 26}
+            xywh {786 148 140 19}
           }
           Fl_Button {} {
-            label {Refresh}
-            xywh {648 130 288 26}
+            label Refresh
+            xywh {638 175 288 26}
           }
           Fl_Box {} {
             label {Note: blocking ports below 1024 and some system
@@ -517,81 +509,81 @@ operations may require administrator rights.
 The fortifier never blocks ports on its own -
 every change is made by an explicit button press
 here, and bulk actions ask for confirmation.}
-            xywh {648 166 292 330} box FL_FLAT_BOX align 21 labelsize 11
+            xywh {638 211 292 330} box FLAT_BOX labelsize 11 align 21
           }
         }
       }
+      Fl_Text_Display {} {
+        label Shields
+        xywh {830 90 50 0} labelsize 31
+      }
     }
     Fl_Group {} {
-      xywh {8 60 964 594}
+      xywh {0 34 980 621} hide
     } {
-      Fl_Box {} {
-        label {Tools}
-        xywh {12 4 900 22} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
-      }
-      Fl_Tabs {} {
-        xywh {12 30 940 532}
+      Fl_Tabs {} {open
+        xywh {0 34 980 621}
       } {
         Fl_Group {} {
-          label {Cache}
-          xywh {0 24 940 508}
+          label Cache
+          xywh {0 50 940 505}
         } {
           Fl_Box {} {
             label {Sources (nothing is deleted until you press Clean):}
-            xywh {12 8 500 20} box FL_FLAT_BOX align 20
+            xywh {12 50 500 1} box FLAT_BOX align 20
           }
           Fl_Check_Button {} {
             label {Internet Explorer cache}
-            xywh {12 32 240 22}
+            xywh {12 55 240 22} down_box DOWN_BOX
           }
           Fl_Check_Button {} {
             label {User temp files}
-            xywh {260 32 240 22}
+            xywh {260 55 240 22} down_box DOWN_BOX
           }
           Fl_Check_Button {} {
             label {Windows temp files}
-            xywh {12 56 240 22}
+            xywh {12 79 240 22} down_box DOWN_BOX
           }
           Fl_Check_Button {} {
             label {Thumbnail cache}
-            xywh {260 56 240 22}
+            xywh {260 79 240 22} down_box DOWN_BOX
           }
           Fl_Box {} {
             label {Only delete files older than (days):}
-            xywh {12 84 240 20} box FL_FLAT_BOX align 20
+            xywh {12 107 240 20} box FLAT_BOX align 20
           }
           Fl_Value_Input {} {
-            xywh {260 82 70 22} box FL_DOWN_BOX align 4 minimum 0 maximum 3650
+            xywh {260 105 70 22} maximum 3650
           }
           Fl_Box {} {
             label {Extra directories:}
-            xywh {12 112 400 20} box FL_FLAT_BOX align 20
+            xywh {12 135 400 20} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 134 480 90}
+            xywh {12 157 480 90}
           }
           Fl_Button {} {
             label {Add...}
-            xywh {500 134 110 24}
+            xywh {500 157 110 24}
           }
           Fl_Button {} {
-            label {Remove}
-            xywh {500 162 110 24}
+            label Remove
+            xywh {500 185 110 24}
           }
           Fl_Button {} {
             label {Analyze (preview)}
-            xywh {12 234 150 28}
+            xywh {12 257 150 28}
           }
           Fl_Button {} {
             label {Clean...}
-            xywh {170 234 150 28}
+            xywh {170 257 150 28}
           }
           Fl_Box {} {
             label {Run Analyze to preview.}
-            xywh {12 270 600 20} box FL_FLAT_BOX align 20
+            xywh {12 293 600 20} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 294 600 210}
+            xywh {12 317 600 210}
           }
           Fl_Box {} {
             label {The cache cleaner never touches documents,
@@ -603,515 +595,515 @@ the files for real.
 
 Extra directories are validated by the engine;
 sensitive system paths are rejected.}
-            xywh {624 32 316 470} box FL_FLAT_BOX align 21 labelsize 11
+            xywh {624 55 316 470} box FLAT_BOX labelsize 11 align 21
           }
         }
         Fl_Group {} {
-          label {PUP}
-          xywh {0 24 940 508}
+          label PUP
+          xywh {0 50 940 505} hide
         } {
           Fl_Button {} {
             label {Scan for PUPs}
-            xywh {12 10 160 28}
+            xywh {12 50 160 11}
           }
           Fl_Box {} {
             label {Min confidence:}
-            xywh {184 14 120 20} box FL_FLAT_BOX align 20
+            xywh {184 50 120 7} box FLAT_BOX align 20
           }
           Fl_Value_Input {} {
-            xywh {306 12 60 24} box FL_DOWN_BOX align 4 minimum 0 maximum 100
+            xywh {306 50 60 9} maximum 100
           }
           Fl_Box {} {
             label {Scans install locations, autostart entries and the registry for adware/toolbars/PUPs.}
-            xywh {380 14 548 20} box FL_FLAT_BOX align 20
+            xywh {380 50 548 7} box FLAT_BOX align 20
           }
           Fl_Box {} {
             label {Scope:}
-            xywh {12 42 70 20} box FL_FLAT_BOX align 20
+            xywh {12 65 70 20} box FLAT_BOX align 20
           }
           Fl_Check_Button {} {
             label {Startup entries}
-            xywh {86 40 140 22}
+            xywh {86 63 140 22} down_box DOWN_BOX
           }
           Fl_Check_Button {} {
             label {Installed programs}
-            xywh {230 40 160 22}
+            xywh {230 63 160 22} down_box DOWN_BOX
           }
           Fl_Check_Button {} {
             label {Browser settings}
-            xywh {394 40 150 22}
+            xywh {394 63 150 22} down_box DOWN_BOX
           }
           Fl_Check_Button {} {
             label {Scheduled tasks}
-            xywh {548 40 150 22}
+            xywh {548 63 150 22} down_box DOWN_BOX
           }
           Fl_Check_Button {} {
             label {File names}
-            xywh {702 40 130 22}
+            xywh {702 63 130 22} down_box DOWN_BOX
           }
           Fl_Browser {} {
-            xywh {12 70 916 434}
+            xywh {12 93 916 434}
           }
         }
         Fl_Group {} {
-          label {Integrity}
-          xywh {0 24 940 508}
+          label Integrity
+          xywh {0 50 940 505} hide
         } {
           Fl_Button {} {
             label {Run integrity check}
-            xywh {12 10 200 28}
+            xywh {12 50 200 11}
           }
           Fl_Button {} {
-            label {Stop}
-            xywh {220 10 110 28}
+            label Stop
+            xywh {220 50 110 11}
           }
           Fl_Box {} {
             label {Verifies critical system files against expected sizes/hashes.}
-            xywh {342 14 586 20} box FL_FLAT_BOX align 20
+            xywh {342 50 586 7} box FLAT_BOX align 20
           }
           Fl_Box {} {
             label {Checklist:}
-            xywh {12 46 80 20} box FL_FLAT_BOX align 20
+            xywh {12 69 80 20} box FLAT_BOX align 20
           }
           Fl_Input {} {
-            xywh {94 44 560 24}
+            xywh {94 67 560 24}
           }
           Fl_Button {} {
             label {Load...}
-            xywh {662 44 110 24}
+            xywh {662 67 110 24}
           }
           Fl_Button {} {
             label {Save...}
-            xywh {780 44 110 24}
+            xywh {780 67 110 24}
           }
           Fl_Browser {} {
-            xywh {12 76 916 428}
+            xywh {12 99 916 428}
           }
         }
         Fl_Group {} {
-          label {Watchdog}
-          xywh {0 24 940 508}
+          label Watchdog
+          xywh {0 50 940 505} hide
         } {
           Fl_Box {} {
             label {Extra directories to watch:}
-            xywh {12 8 400 20} box FL_FLAT_BOX align 20
+            xywh {12 50 400 1} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 30 440 90}
+            xywh {12 53 440 90}
           }
           Fl_Button {} {
             label {Add...}
-            xywh {460 30 110 24}
+            xywh {460 53 110 24}
           }
           Fl_Button {} {
-            label {Remove}
-            xywh {460 58 110 24}
+            label Remove
+            xywh {460 81 110 24}
           }
           Fl_Check_Button {} {
             label {Watch process starts (suspicious images)}
-            xywh {12 128 300 22}
+            xywh {12 151 300 22} down_box DOWN_BOX
           }
           Fl_Box {} {
             label {Poll interval (ms):}
-            xywh {320 130 180 20} box FL_FLAT_BOX align 20
+            xywh {320 153 180 20} box FLAT_BOX align 20
           }
           Fl_Value_Input {} {
-            xywh {500 128 80 22} box FL_DOWN_BOX align 4 minimum 250 maximum 60000
+            xywh {500 151 80 22} minimum 250 maximum 60000
           }
           Fl_Box {} {
-            label {STOPPED}
-            xywh {600 128 120 22} box FL_FLAT_BOX align 16 color FL_RED
+            label STOPPED
+            xywh {600 151 120 22} box FLAT_BOX color 32 align 16
           }
           Fl_Button {} {
-            label {Start}
-            xywh {730 126 100 26}
+            label Start
+            xywh {730 149 100 26}
           }
           Fl_Button {} {
-            label {Stop}
-            xywh {838 126 90 26}
+            label Stop
+            xywh {838 149 90 26}
           }
           Fl_Box {} {
             label {Events (new/modified/deleted files in system dirs, suspicious processes):}
-            xywh {12 158 500 20} box FL_FLAT_BOX align 20
+            xywh {12 181 500 20} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 180 916 322}
+            xywh {12 203 916 322}
           }
         }
         Fl_Group {} {
-          label {Cleaners}
-          xywh {0 24 940 508}
+          label Cleaners
+          xywh {0 34 940 521} hide
         } {
           Fl_Box {} {
             label {Temp files}
-            xywh {12 6 460 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+            xywh {12 34 460 16} box FLAT_BOX align 20
           }
           Fl_Box {} {
             label {Minimum age (seconds):}
-            xywh {12 30 220 20} box FL_FLAT_BOX align 20
+            xywh {12 53 220 20} box FLAT_BOX align 20
           }
           Fl_Value_Input {} {
-            xywh {236 28 90 22} box FL_DOWN_BOX align 4 minimum 0 maximum 2592000
+            xywh {236 51 90 22} maximum 2.592e+06
           }
           Fl_Button {} {
-            label {Preview}
-            xywh {336 28 100 24}
+            label Preview
+            xywh {336 51 100 24}
           }
           Fl_Button {} {
             label {Clean...}
-            xywh {444 28 100 24}
+            xywh {444 51 100 24}
           }
           Fl_Box {} {
             label {Preview lists temp files; Clean deletes them for real.}
-            xywh {12 56 530 18} box FL_FLAT_BOX align 20 labelsize 11
+            xywh {12 79 530 18} box FLAT_BOX labelsize 11 align 20
           }
           Fl_Browser {} {
-            xywh {12 78 532 150}
+            xywh {12 101 532 150}
           }
           Fl_Box {} {
             label {Metadata wiper (EXIF / timestamps)}
-            xywh {12 236 460 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+            xywh {12 259 460 20} box FLAT_BOX align 20
           }
           Fl_Input {} {
-            xywh {12 260 400 24}
+            xywh {12 283 400 24}
           }
           Fl_Button {} {
             label {Browse...}
-            xywh {420 260 90 24}
+            xywh {420 283 90 24}
           }
           Fl_Light_Button {} {
             label {Dry-run (report only)}
-            xywh {12 290 200 26}
+            xywh {12 313 200 26}
           }
           Fl_Button {} {
             label {Wipe metadata...}
-            xywh {220 290 160 26}
+            xywh {220 313 160 26}
           }
           Fl_Box {} {
             label {Activity traces}
-            xywh {12 324 460 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+            xywh {12 347 460 20} box FLAT_BOX align 20
           }
           Fl_Button {} {
             label {Recent documents...}
-            xywh {12 348 170 26}
+            xywh {12 371 170 26}
           }
           Fl_Button {} {
             label {Prefetch...}
-            xywh {190 348 150 26}
+            xywh {190 371 150 26}
           }
           Fl_Button {} {
             label {Windows history...}
-            xywh {348 348 196 26}
+            xywh {348 371 196 26}
           }
           Fl_Button {} {
             label {Clear EVERYTHING...}
-            xywh {12 380 170 26}
+            xywh {12 403 170 26}
           }
           Fl_Box {} {
             label {Last report}
-            xywh {556 6 380 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+            xywh {556 34 380 16} box FLAT_BOX align 20
           }
           Fl_Box {} {
             label {No action taken yet.}
-            xywh {556 30 372 470} box FL_UP_BOX align 21 labelsize 11
+            xywh {556 53 372 470} box UP_BOX labelsize 11 align 21
           }
         }
         Fl_Group {} {
-          label {Rootkit}
-          xywh {0 24 940 508}
+          label Rootkit
+          xywh {0 50 940 505} hide
         } {
           Fl_Button {} {
             label {Scan for rootkits}
-            xywh {12 10 180 28}
+            xywh {12 50 180 11}
           }
           Fl_Box {} {
             label {Heuristic checks for hidden processes, API hooking and masked drivers.}
-            xywh {204 14 736 20} box FL_FLAT_BOX align 20
+            xywh {204 50 736 7} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 46 916 458}
+            xywh {12 69 916 458}
           }
         }
         Fl_Group {} {
-          label {Telemetry}
-          xywh {0 24 940 508}
+          label Telemetry
+          xywh {0 50 940 505} hide
         } {
           Fl_Button {} {
-            label {Refresh}
-            xywh {12 10 110 26}
+            label Refresh
+            xywh {12 50 110 9}
           }
           Fl_Button {} {
             label {Export...}
-            xywh {130 10 130 26}
+            xywh {130 50 130 9}
           }
           Fl_Button {} {
             label {Clear...}
-            xywh {268 10 130 26}
+            xywh {268 50 130 9}
           }
           Fl_Box {} {
             label {Events recorded: 0    Sessions: 1    Telemetry enabled}
-            xywh {410 12 530 20} box FL_FLAT_BOX align 20
+            xywh {410 50 530 5} box FLAT_BOX align 20
           }
           Fl_Box {} {
             label {In-memory events:}
-            xywh {12 44 140 20} box FL_FLAT_BOX align 20
+            xywh {12 67 140 20} box FLAT_BOX align 20
           }
           Fl_Value_Input {} {
-            xywh {154 42 70 22} box FL_DOWN_BOX align 4 minimum 50 maximum 100000
+            xywh {154 65 70 22} minimum 50 maximum 100000
           }
           Fl_Box {} {
             label {Rotate log after (lines):}
-            xywh {236 44 200 20} box FL_FLAT_BOX align 20
+            xywh {236 67 200 20} box FLAT_BOX align 20
           }
           Fl_Value_Input {} {
-            xywh {438 42 80 22} box FL_DOWN_BOX align 4 minimum 100 maximum 1000000
+            xywh {438 65 80 22} minimum 100 maximum 1e+06
           }
           Fl_Box {} {
             label {Applied immediately. Telemetry stays on this machine.}
-            xywh {530 44 410 20} box FL_FLAT_BOX align 20
+            xywh {530 67 410 20} box FLAT_BOX align 20
           }
           Fl_Text_Display {} {
-            xywh {12 72 916 430}
+            xywh {12 95 916 430}
           }
         }
         Fl_Group {} {
-          label {Hardening}
-          xywh {0 24 940 508}
+          label Hardening
+          xywh {0 34 940 621} hide
         } {
           Fl_Box {} {
             label {Answer the questions below; "unchecked" means "I do NOT use this" - those services/ports get disabled when you apply.}
-            xywh {12 6 700 20} box FL_FLAT_BOX align 20 labelsize 11
+            xywh {12 34 700 16} box FLAT_BOX labelsize 11 align 20
           }
           Fl_Scroll {} {
-            xywh {12 30 470 380}
+            xywh {4 50 478 605}
           } {
             Fl_Check_Button {} {
               label {Do you use a printer with this computer?}
-              xywh {4 4 450 40}
+              xywh {4 50 450 17} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you share files or folders with other computers on a network?}
-              xywh {4 46 450 40}
+              xywh {4 69 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you use Remote Desktop to control this computer from another PC?}
-              xywh {4 88 450 40}
+              xywh {4 111 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you browse the Network Neighborhood to see other computers?}
-              xywh {4 130 450 40}
+              xywh {4 153 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you use NetMeeting to share your screen or receive calls?}
-              xywh {4 172 450 40}
+              xywh {4 195 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you host a website on this computer?}
-              xywh {4 214 450 40}
+              xywh {4 237 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you let other people download files from this computer (FTP)?}
-              xywh {4 256 450 40}
+              xywh {4 279 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you run a mail server on this computer?}
-              xywh {4 298 450 40}
+              xywh {4 321 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you connect to this computer with Telnet commands?}
-              xywh {4 340 450 40}
+              xywh {4 363 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do other programs or people edit this computer's registry over the network?}
-              xywh {4 382 450 40}
+              xywh {4 405 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you use Universal Plug-and-Play devices (smart appliances, game consoles, some routers)?}
-              xywh {4 424 450 40}
+              xywh {4 447 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you receive 'Windows Messenger' pop-up messages sent over the network?}
-              xywh {4 466 450 40}
+              xywh {4 489 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you connect Bluetooth devices (keyboard, mouse, headset) to this computer?}
-              xywh {4 508 450 40}
+              xywh {4 531 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you connect to Wi-Fi networks with this computer?}
-              xywh {4 550 450 40}
+              xywh {4 573 450 40} down_box DOWN_BOX
             }
             Fl_Check_Button {} {
               label {Do you use 'Run as...' or run programs as a different user?}
-              xywh {4 592 450 40}
+              xywh {4 615 450 40} down_box DOWN_BOX
             }
           }
           Fl_Button {} {
             label {Save answers}
-            xywh {12 418 150 26}
+            xywh {12 441 150 26}
           }
           Fl_Button {} {
             label {Build report}
-            xywh {170 418 150 26}
+            xywh {170 441 150 26}
           }
           Fl_Button {} {
             label {Dry-run apply}
-            xywh {328 418 154 26}
+            xywh {328 441 154 26}
           }
           Fl_Box {} {
-            xywh {494 34 434 20} box FL_FLAT_BOX align 20
+            xywh {494 57 434 20} box FLAT_BOX align 20
           }
           Fl_Box {} {
             label {Services:}
-            xywh {494 58 434 18} box FL_FLAT_BOX align 20
+            xywh {494 81 434 18} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {494 78 434 130}
+            xywh {494 101 434 130}
           }
           Fl_Box {} {
             label {Ports to block:}
-            xywh {494 212 434 18} box FL_FLAT_BOX align 20
+            xywh {494 235 434 18} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {494 232 434 80}
+            xywh {494 255 434 80}
           }
           Fl_Button {} {
             label {Apply for real...}
-            xywh {494 318 200 28}
+            xywh {494 341 200 28}
           }
           Fl_Box {} {
-            xywh {494 352 434 58} box FL_UP_BOX align 21 labelsize 11
+            xywh {494 375 434 58} box UP_BOX labelsize 11 align 21
           }
         }
       }
+      Fl_Text_Display {} {
+        label Tools
+        xywh {465 80 50 0} labelsize 31
+      }
     }
     Fl_Group {} {
-      xywh {8 60 964 594}
+      xywh {0 4 985 656} hide
     } {
-      Fl_Box {} {
-        label {Investigate}
-        xywh {12 4 900 22} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
-      }
-      Fl_Tabs {} {
-        xywh {12 30 940 532}
+      Fl_Tabs {} {open
+        xywh {0 33 980 627}
       } {
         Fl_Group {} {
-          label {Sandbox}
-          xywh {0 24 940 508}
+          label Sandbox open
+          xywh {0 46 980 614}
         } {
           Fl_Box {} {
             label {WARNING: the sandbox is a behaviour-observation aid, NOT a security boundary.
 Only run samples you intend to analyse, preferably inside a throwaway VM.}
-            xywh {12 6 916 40} box FL_FLAT_BOX align 21 labelsize 12 color FL_RED
+            xywh {15 46 930 39} box FLAT_BOX color 32 labelsize 12 align 21
           }
           Fl_Input {} {
-            xywh {12 52 560 24}
+            xywh {12 87 560 24}
           }
           Fl_Button {} {
             label {Browse...}
-            xywh {580 52 100 24}
+            xywh {580 87 100 24}
           }
           Fl_Box {} {
             label {Timeout (ms):}
-            xywh {692 54 160 20} box FL_FLAT_BOX align 20
+            xywh {692 89 160 20} box FLAT_BOX align 20
           }
           Fl_Value_Input {} {
-            xywh {856 52 72 24} box FL_DOWN_BOX align 4 minimum 1000 maximum 600000
+            xywh {856 87 72 24} minimum 1000 maximum 600000
           }
           Fl_Light_Button {} {
             label {Dry-run (observe only)}
-            xywh {12 84 220 26}
+            xywh {12 119 220 26}
           }
           Fl_Check_Button {} {
             label {I understand this is NOT a security boundary and accept the risk of real execution.}
-            xywh {244 86 560 22}
+            xywh {244 121 560 22} down_box DOWN_BOX
           }
           Fl_Button {} {
             label {Run in sandbox}
-            xywh {12 116 160 28}
+            xywh {12 151 160 28}
           }
           Fl_Box {} {
             label {No run yet.}
-            xywh {184 116 744 44} box FL_UP_BOX align 21 labelsize 11
+            xywh {184 151 744 44} box UP_BOX labelsize 11 align 21
           }
           Fl_Box {} {
             label {Extra watch directories:}
-            xywh {12 166 280 18} box FL_FLAT_BOX align 20
+            xywh {12 201 280 18} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {12 186 280 250}
+            xywh {12 221 280 250}
           }
           Fl_Button {} {
             label {Add directory...}
-            xywh {12 442 134 24}
+            xywh {12 477 134 24}
           }
           Fl_Button {} {
             label {Remove selected}
-            xywh {154 442 138 24}
+            xywh {154 477 138 24}
           }
           Fl_Box {} {
             label {Observed events:}
-            xywh {304 166 300 18} box FL_FLAT_BOX align 20
+            xywh {304 201 300 18} box FLAT_BOX align 20
           }
           Fl_Browser {} {
-            xywh {304 186 624 334}
+            xywh {304 221 624 334}
           }
         }
         Fl_Group {} {
           label {PE info}
-          xywh {0 24 940 508}
+          xywh {0 33 940 499} hide
         } {
           Fl_Input {} {
-            xywh {12 10 560 24}
+            xywh {12 33 560 13}
           }
           Fl_Button {} {
             label {Browse...}
-            xywh {580 10 100 24}
+            xywh {580 33 100 13}
           }
           Fl_Button {} {
             label {Analyse file}
-            xywh {688 10 140 24}
+            xywh {688 33 140 13}
           }
           Fl_Box {} {
             label {Static analysis of PE/ELF headers, sections and imports. No execution.}
-            xywh {12 40 916 44} box FL_FLAT_BOX align 21 labelsize 11
+            xywh {12 46 916 38} box FLAT_BOX labelsize 11 align 21
           }
           Fl_Box {} {
             label {Sections:}
-            xywh {12 88 300 18} box FL_FLAT_BOX align 20
+            xywh {12 88 300 18} box FLAT_BOX align 20
           }
           Fl_Browser {} {
             xywh {12 108 460 240}
           }
           Fl_Box {} {
             label {Imports:}
-            xywh {484 88 300 18} box FL_FLAT_BOX align 20
+            xywh {484 88 300 18} box FLAT_BOX align 20
           }
           Fl_Browser {} {
             xywh {484 108 444 240}
           }
           Fl_Box {} {
             label {Suspicious indicators:}
-            xywh {12 352 300 18} box FL_FLAT_BOX align 20
+            xywh {12 352 300 18} box FLAT_BOX align 20
           }
           Fl_Box {} {
-            xywh {12 372 916 120} box FL_UP_BOX align 21 labelsize 11
+            xywh {12 372 916 120} box UP_BOX labelsize 11 align 21
           }
         }
         Fl_Group {} {
-          label {Filename}
-          xywh {0 24 940 508}
+          label Filename
+          xywh {0 33 940 499} hide
         } {
           Fl_Input {} {
-            xywh {12 10 560 24}
+            xywh {12 33 560 13}
           }
           Fl_Button {} {
             label {Analyse filename}
-            xywh {580 10 160 24}
+            xywh {580 33 160 13}
           }
           Fl_Box {} {
             label {Detects double extensions, homoglyphs and other deceptive filenames.}
-            xywh {12 40 916 20} box FL_FLAT_BOX align 20
+            xywh {12 46 916 14} box FLAT_BOX align 20
           }
           Fl_Browser {} {
             xywh {12 66 916 430}
@@ -1119,50 +1111,50 @@ Only run samples you intend to analyse, preferably inside a throwaway VM.}
         }
         Fl_Group {} {
           label {Hash DB}
-          xywh {0 24 940 508}
+          xywh {0 33 940 499} hide
         } {
           Fl_Box {} {
             label {Hash database: 2 known file(s).}
-            xywh {12 10 500 20} box FL_FLAT_BOX align 20
+            xywh {12 33 500 13} box FLAT_BOX align 20
           }
           Fl_Button {} {
             label {Look up a file...}
-            xywh {12 36 200 26}
+            xywh {12 46 200 16}
           }
           Fl_Button {} {
             label {Import hash list...}
-            xywh {220 36 220 26}
+            xywh {220 46 220 16}
           }
           Fl_Browser {} {
             xywh {12 70 916 420}
           }
         }
         Fl_Group {} {
-          label {YARA}
-          xywh {0 24 940 508}
+          label YARA
+          xywh {0 33 940 499} hide
         } {
           Fl_Box {} {
             label {Rules directory:}
-            xywh {12 8 300 20} box FL_FLAT_BOX align 20
+            xywh {12 33 300 13} box FLAT_BOX align 20
           }
           Fl_Input {} {
-            xywh {120 6 480 24}
+            xywh {120 33 480 13}
           }
           Fl_Button {} {
             label {Load rules...}
-            xywh {608 6 130 24}
+            xywh {608 33 130 13}
           }
           Fl_Button {} {
-            label {Clear}
-            xywh {746 6 100 24}
+            label Clear
+            xywh {746 33 100 13}
           }
           Fl_Box {} {
             label {0 YARA rule(s) loaded.}
-            xywh {12 34 500 20} box FL_FLAT_BOX align 20
+            xywh {12 46 500 8} box FLAT_BOX align 20
           }
           Fl_Box {} {
             label {File to scan:}
-            xywh {12 58 300 20} box FL_FLAT_BOX align 20
+            xywh {12 58 300 20} box FLAT_BOX align 20
           }
           Fl_Input {} {
             xywh {120 56 480 24}
@@ -1178,161 +1170,161 @@ Only run samples you intend to analyse, preferably inside a throwaway VM.}
       }
     }
     Fl_Group {} {
-      xywh {8 60 964 594}
+      xywh {-5 0 985 880} hide
     } {
-      Fl_Scroll {} {
-        xywh {0 0 964 592}
+      Fl_Scroll {} {open
+        xywh {-5 35 985 845}
       } {
         Fl_Box {} {
-          label {Protection}
-          xywh {20 10 900 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+          label Protection
+          xywh {45 35 105 25} box FLAT_BOX labelsize 21 align 20
         }
         Fl_Check_Button {} {
           label {Real-time protection}
-          xywh {20 34 420 22}
+          xywh {15 60 155 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {File monitor}
-          xywh {20 58 420 22}
+          xywh {15 84 95 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Behaviour blocker}
-          xywh {20 82 420 22}
+          xywh {15 108 135 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Clipboard protector}
-          xywh {20 106 420 22}
+          xywh {15 134 145 20} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Port fortifier}
-          xywh {20 130 420 22}
+          xywh {15 159 95 19} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Auto-quarantine (high confidence only)}
-          xywh {20 154 420 22}
+          xywh {15 180 265 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Vigilant mode}
-          xywh {20 178 420 22}
+          xywh {15 204 105 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Anti-lockout}
-          xywh {20 202 420 22}
+          xywh {15 228 95 22} down_box DOWN_BOX
         }
         Fl_Box {} {
-          label {Network}
-          xywh {20 238 900 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+          label Network
+          xywh {305 42 90 18} box FLAT_BOX labelsize 21 align 20
         }
         Fl_Check_Button {} {
           label {Network monitor}
-          xywh {20 262 420 22}
+          xywh {285 64 190 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Anti-phishing}
-          xywh {20 286 420 22}
+          xywh {285 88 190 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {MITM detector}
-          xywh {20 310 420 22}
+          xywh {285 112 190 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Packet inspector}
-          xywh {20 334 420 22}
+          xywh {285 136 190 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Download prevention}
-          xywh {20 358 420 22}
+          xywh {285 160 190 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Enable blacklist}
-          xywh {20 382 420 22}
+          xywh {285 184 190 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Block suspicious countries}
-          xywh {20 406 420 22}
+          xywh {285 208 190 22} down_box DOWN_BOX
         }
         Fl_Box {} {
-          label {Scanning}
-          xywh {20 442 900 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+          label Scanning
+          xywh {480 38 95 22} box FLAT_BOX labelsize 21 align 20
         }
         Fl_Check_Button {} {
           label {Scan hidden files}
-          xywh {20 466 420 22}
+          xywh {465 68 245 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Scan archives}
-          xywh {20 490 420 22}
+          xywh {465 90 245 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Inspect executables (PE heuristics)}
-          xywh {20 514 420 22}
+          xywh {465 114 245 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Fuzzy hashing}
-          xywh {20 538 420 22}
+          xywh {465 138 245 22} down_box DOWN_BOX
         }
         Fl_Box {} {
-          label {Interface}
-          xywh {20 574 900 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+          label Interface
+          xywh {740 40 125 20} box FLAT_BOX labelsize 21 align 20
         }
         Fl_Check_Button {} {
           label {Play alert sound}
-          xywh {20 598 420 22}
+          xywh {715 64 150 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Start with Windows}
-          xywh {20 622 420 22}
+          xywh {715 88 150 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Minimize to tray}
-          xywh {20 646 420 22}
+          xywh {715 128 120 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Check for updates}
-          xywh {20 670 420 22}
+          xywh {715 108 140 22} down_box DOWN_BOX
         }
         Fl_Box {} {
           label {Telemetry (anonymous usage statistics)}
-          xywh {20 706 900 20} box FL_FLAT_BOX align 20 labelfont FL_HELVETICA_BOLD
+          xywh {15 254 255 20} box FLAT_BOX align 20
         }
         Fl_Check_Button {} {
           label {Enable telemetry}
-          xywh {20 730 420 22}
+          xywh {15 278 255 22} down_box DOWN_BOX
         }
         Fl_Check_Button {} {
           label {Anonymize subjects (hash paths)}
-          xywh {20 754 420 22}
+          xywh {15 764 420 22} down_box DOWN_BOX
         }
         Fl_Button {} {
           label {Save settings}
-          xywh {20 786 160 30}
+          xywh {15 796 160 30}
         }
         Fl_Button {} {
           label {Reset to defaults...}
-          xywh {196 786 200 30}
+          xywh {191 796 200 30}
         }
         Fl_Box {} {
           label {Configuration file: /home/sb3x/Code/SentinelXP/settings/settings.ini
 Quarantine:         /home/sb3x/Code/SentinelXP/quarantine
 Logs:               /home/sb3x/Code/SentinelXP/logs/sentinel.log}
-          xywh {20 830 900 40} box FL_FLAT_BOX align 21 labelsize 11
+          xywh {15 840 900 40} box FLAT_BOX labelsize 11 align 21
         }
       }
     }
-    Fl_Group {} {
-      xywh {8 60 964 594}
+    Fl_Group {} {selected
+      xywh {0 32 980 478} hide
     } {
       Fl_Box {} {
         label {About SentinelXP}
-        xywh {20 16 900 30} box FL_FLAT_BOX align 20 labelsize 16 labelfont FL_HELVETICA_BOLD
+        xywh {0 41 905 14} box FLAT_BOX labelsize 16 align 20
       }
       Fl_Text_Display {} {
-        xywh {20 56 920 480}
+        xywh {0 56 970 423}
       }
     }
     Fl_Box {} {
-      label {Ready}
-      xywh {0 656 980 24} box FL_THIN_DOWN_BOX align 20
+      label Ready
+      xywh {5 481 980 24} box THIN_DOWN_BOX align 20
     }
   }
-}
+} 

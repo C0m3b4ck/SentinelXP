@@ -2,26 +2,21 @@
 ![GitHub All Releases](https://img.shields.io/github/downloads/C0m3b4ck/SentinelXP/total)
 <br><b>🇪🇺🇪🇺🇪🇺Made in Europe🇪🇺🇪🇺🇪🇺
 <br>
-<br>An antivirus for Windows XP focusing on diagnostics and user choice. Free, forever, no spyware, no bloatware, open-source, light, maximum compatibility.
+<br>An antivirus for Windows XP focusing on ease-of-use, powerful features and light resource use.
 # What is it?
 A bunch of modules that help you stay safe on your legacy (and by extention, modern) Microsoft Windows operating system.
-
-**SentinelXP never phones home.** There is no cloud service, no online virus
-database and no telemetry upload: every detection list, rule set and report
-stays as a plain file on your disk. The program works fully offline; the few
-features that touch the network only ever inspect *your own* machine's traffic.
 
 # The Sentinel Project
 SentinelXP will have compatibility with all Windows versions from 95 to 11, including:
 95, 98, 98 SE, 2000, ME, NT 4.0, XP, Vista, 7, 8, 8.1, 10, 11 and after
 
-# Features — offline and online
+Windows XP is the main focus of the project. Therefore, expect support for other MS Windows versions to be of lower priority. 
 
-Everything below runs on your machine alone. "Offline" features need no
-network at all; "network" features observe your network stack but still make
-no outgoing connections.
+# Features
 
-## Offline features (fully local)
+The program does not require connection to the Internet to function.
+
+## Offline features
 * **Threat scanning** — quick/full directory scans, single-file checks,
   built-in hash database plus your own locally managed hash DB.
 * **PUP scanner** — potentially unwanted programs, configurable scope and
@@ -56,23 +51,22 @@ no outgoing connections.
 
 ## Network features (observe your traffic, no cloud contact)
 * **Network monitor** — enumerates active TCP connections (Windows IP helper
-  API; Linux `/proc/net/tcp`) and flags suspicious ones: blacklisted IPs and
+  API) and flags suspicious ones: blacklisted IPs and
   well-known trojan ports.
 * **Packet inspector** — raw-socket capture into a bounded ring buffer; flags
-  packets touching blacklisted IPs or trojan ports. Requires Administrator
-  (Windows) / root (Linux).
+  packets touching blacklisted IPs or trojan ports. Requires Administrator.
 * **URL / domain phishing check** — checks URLs against your local phishing
-  list; no online lookups are performed.
+  list. No online lookups are performed.
 
 ## Planned, not yet implemented
-Saved as preferences only, no engine consumer yet: MITM detector, download
+Saved as preferences only, not built in yet: MITM detector, download
 prevention, country-based blocking. See the [status ledger in
-docs/MANUAL.md](docs/MANUAL.md) (§12) and [ROADMAP.md](ROADMAP.md).
+docs/MANUAL.md](docs/MANUAL.md) and [ROADMAP.md](ROADMAP.md).
 
 # Roadmap
 <b>For the roadmap, check here: </b> <a href=https://github.com/C0m3b4ck/SentinelXP/blob/main/ROADMAP.md>https://github.com/C0m3b4ck/SentinelXP/blob/main/ROADMAP.md</a>
 # Original Author 
-Development in C++ was started on April 13th, 2025, by C0m3b4ck, with an XP-only version intended.
+Development was started on April 13th, 2025, by C0m3b4ck.
 # Contributors 
  <br>***Code***<br>
 As of now, there are no more contributors than the original author.
@@ -112,32 +106,5 @@ Will use MinGW and GCC.
 | `make fl` | `sentinelxp.fl` | re-export the FLUID design snapshot |
 | `make -C tests test` | — | unit test suite |
 
-**Testing on a real XP VM** (libvirt/virt-manager):
-
-```sh
-tools/deploy-to-vm.sh x86          # build + deliver to the winxp_x86 VM
-tools/deploy-to-vm.sh x64 --iso    # ... or deliver via a boot CD image, no network
-```
-
-The script builds the right binaries, publishes them through the bridge-only
-SMB share (set up once with `sudo bash tools/setup-vm-share.sh`) or — with
-`--iso` — burns them onto a CD-ROM image attached to the VM, starts the VM and
-prints the exact commands to run inside XP.
-
-**XP NIC gotcha**: the 2008-era XP install ISOs only carry the 2001 Intel
-e1000 driver, which does not cover QEMU's e1000 (82540EM). The `winxp_x86`
-VM therefore uses the `rtl8139` NIC model with the Realtek driver slipstreamed
-into its install ISO (`netrtsnt.inf` + `rtl8139.sys`), which Windows XP
-installs automatically. If a fresh XP VM shows no network at all, check the
-NIC model and that a matching driver is on the VM's CD.
-
-**Editing the GUI layout**: see [docs/MANUAL.md](docs/MANUAL.md) §13 (FLUID
-1.1.10 workflow).
-
-# Future Additions (not all listed, check plan.txt)
-* all previous features from C++ and python versions
-* A LOT MORE
-
-For more, check out plan.txt: <a href=https://github.com/C0m3b4ck/SentinelXP/blob/main/Source/plan.txt>https://github.com/C0m3b4ck/SentinelXP/blob/main/Source/plan.txt</a>
 
 <b>Old README here</b>: <a href=https://github.com/C0m3b4ck/SentinelXP/blob/main/archive/README_OLD.md>https://github.com/C0m3b4ck/SentinelXP/blob/main/archive/README_OLD.md</a>

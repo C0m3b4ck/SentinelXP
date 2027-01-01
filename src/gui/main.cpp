@@ -256,13 +256,25 @@ static void page_entered(int page) {
     }
 }
 
+/* Shows exactly one page and hides every other page group.  The fluid design
+   does not reliably export every page hidden (it leaves some visible), and the
+   page groups carry no labels, so visibility is managed here rather than
+   trusted to the design.  The toolbar is a direct child of the window and is
+   deliberately not part of g_pages, so it is never touched. */
+static void gui_show_only_page(int page) {
+    for (int i = 0; i < PAGE_COUNT; i++) {
+        if (!g_pages[i]) continue;
+        if (i == page) g_pages[i]->show();
+        else           g_pages[i]->hide();
+    }
+}
+
 static void goto_internal(int page) {
     if (page < 0 || page >= PAGE_COUNT) return;
     if (!g_pages[page]) return;              /* page absent from design */
     if (g_pages[page] == g_pages[g_page]) return;
-    if (g_pages[g_page]) g_pages[g_page]->hide();
     g_page = page;
-    g_pages[page]->show();
+    gui_show_only_page(page);
     for (int i = 0; i < PAGE_COUNT; i++)
         if (g_nav[i]) g_nav[i]->value(i == page ? 1 : 0);
     if (g_win) g_win->redraw();
@@ -614,12 +626,54 @@ void gui_build_about(Fl_Group* g) {
 }
 
 /* ------------------------------------------------------------------ */
+/* window resizing                                                     */
+/* ------------------------------------------------------------------ */
+
+/* The window is resizable by the window manager, but
+   FLTK 1.1 stretches no child with it (Fl_Window's resizable child is null),
+   so a resized window would keep the fixed 726x504 layout with dead space.
+   gui_reflow re-fits the chrome whenever the size changes: the toolbar spans
+   the top, the status bar (while still a direct child of the window) is pinned
+   to the bottom, and each page fills down to the status bar.  Widgets inside a
+   page keep their designed positions - the .fl owns the layout - so only the
+   page backgrounds grow and shrink.  A no-op until the size actually changes,
+   so the design renders pixel-identical on launch. */
+static int g_reflow_w = 0, g_reflow_h = 0;
+
+static void gui_reflow(Fl_Double_Window* w) {
+    if (!w) return;
+    const int W = w->w(), H = w->h();
+    if (W == g_reflow_w && H == g_reflow_h) return;
+    g_reflow_w = W;
+    g_reflow_h = H;
+
+    const bool status_chrome = g_status && g_status->parent() == w;
+    const int bottom = H - (status_chrome ? g_status->h() : 0);
+
+    if (g_toolbar)
+        g_toolbar->resize(g_toolbar->x(), g_toolbar->y(), W, g_toolbar->h());
+    if (status_chrome)
+        g_status->resize(g_status->x(), H - g_status->h(),
+                         W - 2 * g_status->x(), g_status->h());
+    for (int i = 0; i < PAGE_COUNT; i++) {
+        Fl_Group* p = g_pages[i];
+        if (!p) continue;
+        int nw = W - p->x(), nh = bottom - p->y();
+        if (nw < 1) nw = 1;
+        if (nh < 1) nh = 1;
+        p->resize(p->x(), p->y(), nw, nh);
+    }
+    w->redraw();
+}
+
+/* ------------------------------------------------------------------ */
 /* timer tick                                                          */
 /* ------------------------------------------------------------------ */
 
 static void tick_cb(void*) { gui_tick(); }
 
 void gui_tick() {
+    gui_reflow(g_win);
     if (g_job.active && g_job.done) {
         g_job.active = false;
         g_job.done = 0;
@@ -663,9 +717,15 @@ static void gui_bind_ui(Fl_Double_Window* w) {
             fprintf(stderr, "sentinelxp-gui: design is missing the '%s' page\n",
                     kPageNames[i]);
     }
-    for (int i = 0; i < w->children(); i++) {
-        Fl_Box* b = dynamic_cast<Fl_Box*>(w->child(i));
-        if (b && b->box() == FL_THIN_DOWN_BOX) { g_status = b; break; }
+    {
+        /* The status bar is the design's only FL_THIN_DOWN_BOX.  Searched for
+           across the whole tree (not just the window's direct children) so the
+           status text keeps updating even after the box is moved into a page
+           (e.g. the Home screen) in the fluid design. */
+        std::vector<Fl_Box*> boxes = gui_all<Fl_Box>(w);
+        for (size_t i = 0; i < boxes.size(); i++) {
+            if (boxes[i]->box() == FL_THIN_DOWN_BOX) { g_status = boxes[i]; break; }
+        }
     }
     if (!g_status)
         fprintf(stderr, "sentinelxp-gui: status bar not found in design\n");
@@ -740,7 +800,7 @@ int main(int argc, char** argv) {
     }
     if (!g_pages[start]) start = PAGE_HOME;
     g_page = start;
-    if (g_pages[g_page]) g_pages[g_page]->show();
+    gui_show_only_page(g_page);   /* show the start page; hide all others */
     for (int i = 0; i < PAGE_COUNT; i++)
         if (g_nav[i]) g_nav[i]->value(i == g_page ? 1 : 0);
     g_hist.push_back(g_page);
@@ -748,6 +808,11 @@ int main(int argc, char** argv) {
 
     w->show(argc, argv);
     if (g_pages[g_page]) page_entered(g_page);
+
+    /* Seed the resize tracker with the launched size so the first tick is a
+       no-op: the design renders pixel-identical until the user resizes. */
+    g_reflow_w = w->w();
+    g_reflow_h = w->h();
 
     /* load persisted hardening answers so the Tools tab reflects them */
     engine.survey().load_answers(gui_hardening_path());

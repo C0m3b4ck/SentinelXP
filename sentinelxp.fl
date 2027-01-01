@@ -5,7 +5,7 @@ code_name {.cxx}
 Function {} {open
 } {
   Fl_Window {} {
-    label {SentinelXP Beta 0.2.0} open
+    label {SentinelXP Beta 0.3.0} open
     xywh {74 98 980 510} type Double visible
   } {
     Fl_Menu_Bar {} {open
@@ -78,11 +78,11 @@ Function {} {open
         xywh {868 4 107 26}
       }
     }
-    Fl_Group {} {
+    Fl_Group {} {open
       xywh {0 54 980 600} hide
     } {
       Fl_Box {} {
-        label {SentinelXP Beta 0.2.0}
+        label {SentinelXP Beta 0.3.0} selected
         xywh {20 391 900 34} box FLAT_BOX labelsize 18 align 20
       }
       Fl_Box {} {
@@ -1311,7 +1311,7 @@ Logs:               /home/sb3x/Code/SentinelXP/logs/sentinel.log}
         }
       }
     }
-    Fl_Group {} {selected
+    Fl_Group {} {open
       xywh {0 32 980 478} hide
     } {
       Fl_Box {} {

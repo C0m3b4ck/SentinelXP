@@ -15,7 +15,7 @@ Fl_Menu_Item menu_[] = {
 
 int main(int argc, char **argv) {
   Fl_Double_Window* w;
-  { Fl_Double_Window* o = new Fl_Double_Window(980, 510, "SentinelXP Beta 0.2.0");
+  { Fl_Double_Window* o = new Fl_Double_Window(980, 510, "SentinelXP Beta 0.3.0");
     w = o;
     { Fl_Menu_Bar* o = new Fl_Menu_Bar(0, 0, 980, 24);
       o->menu(menu_);
@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
     } // Fl_Group* o
     { Fl_Group* o = new Fl_Group(0, 54, 980, 600);
       o->hide();
-      { Fl_Box* o = new Fl_Box(20, 391, 900, 34, "SentinelXP Beta 0.2.0");
+      { Fl_Box* o = new Fl_Box(20, 391, 900, 34, "SentinelXP Beta 0.3.0");
         o->box(FL_FLAT_BOX);
         o->labelsize(18);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);

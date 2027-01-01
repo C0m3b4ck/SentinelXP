@@ -269,85 +269,79 @@ void gui_update_scan() {
 }
 
 void gui_build_scan(Fl_Group* g) {
-    g->begin();
-
-    Fl_Box* title = new Fl_Box(12, 8, 900, 22, "Scan");
-    title->box(FL_FLAT_BOX);
-    title->labelfont(FL_HELVETICA_BOLD);
-    title->labelsize(14);
-    title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    if (!g) return;
 
     /* mode radios */
-    Fl_Group* modes = new Fl_Group(12, 36, 560, 30);
-    modes->begin();
-    m_quick  = new Fl_Round_Button(0, 0, 110, 24, "Quick");
-    m_full   = new Fl_Round_Button(114, 0, 110, 24, "Full system");
-    m_custom = new Fl_Round_Button(228, 0, 110, 24, "Custom...");
-    m_quick->value(1);
-    modes->end();
+    m_quick  = gui_bind<Fl_Round_Button>(g, "Quick");
+    m_full   = gui_bind<Fl_Round_Button>(g, "Full system");
+    m_custom = gui_bind<Fl_Round_Button>(g, "Custom...");
+    if (m_quick) m_quick->value(1);
 
     /* scan options (same AppState fields as the Settings page) */
-    Fl_Box* l_opt = new Fl_Box(12, 66, 90, 20, "Options:");
-    l_opt->box(FL_FLAT_BOX);
-    l_opt->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    opt_hidden   = new Fl_Check_Button(100, 64, 150, 22, "Hidden files");
-    opt_archives = new Fl_Check_Button(252, 64, 120, 22, "Archives");
-    opt_pe       = new Fl_Check_Button(374, 64, 170, 22, "PE heuristics");
-    opt_fuzzy    = new Fl_Check_Button(546, 64, 150, 22, "Fuzzy hashing");
-    opt_autoq    = new Fl_Check_Button(698, 64, 190, 22, "Auto-quarantine threats");
+    opt_hidden   = gui_bind<Fl_Check_Button>(g, "Hidden files");
+    opt_archives = gui_bind<Fl_Check_Button>(g, "Archives");
+    opt_pe       = gui_bind<Fl_Check_Button>(g, "PE heuristics");
+    opt_fuzzy    = gui_bind<Fl_Check_Button>(g, "Fuzzy hashing");
+    opt_autoq    = gui_bind<Fl_Check_Button>(g, "Auto-quarantine threats");
     AppState& st = g_eng->state();
-    opt_hidden->callback(scan_opt_cb,   &st.scan_hidden_files);
-    opt_archives->callback(scan_opt_cb, &st.scan_archives);
-    opt_pe->callback(scan_opt_cb,       &st.inspect_executables);
-    opt_fuzzy->callback(scan_opt_cb,    &st.fuzzy_hash);
-    opt_autoq->callback(scan_opt_cb,    &st.auto_quarantine);
+    if (opt_hidden)   opt_hidden->callback(scan_opt_cb,   &st.scan_hidden_files);
+    if (opt_archives) opt_archives->callback(scan_opt_cb, &st.scan_archives);
+    if (opt_pe)       opt_pe->callback(scan_opt_cb,       &st.inspect_executables);
+    if (opt_fuzzy)    opt_fuzzy->callback(scan_opt_cb,    &st.fuzzy_hash);
+    if (opt_autoq)    opt_autoq->callback(scan_opt_cb,    &st.auto_quarantine);
     gui_refresh_scan();
 
-    c_path = new Fl_Input(12, 98, 480, 24);
-    c_recursive = new Fl_Check_Button(500, 98, 130, 24, "recursive");
-    b_browse = new Fl_Button(636, 98, 90, 24, "Browse...");
-    b_browse->callback(browse_cb);
+    c_path = gui_first<Fl_Input>(g);   /* the page's only (unlabeled) input */
+    c_recursive = gui_bind<Fl_Check_Button>(g, "recursive");
 
-    b_start = new Fl_Button(12, 130, 130, 28, "Start scan");
-    b_start->callback(start_scan_cb);
-    b_stop = new Fl_Button(150, 130, 130, 28, "Stop");
-    b_stop->callback(stop_scan_cb);
+    b_browse = gui_bind<Fl_Button>(g, "Browse...");
+    if (b_browse) b_browse->callback(browse_cb);
 
-    progress = new Fl_Progress(288, 132, 400, 22);
-    progress->minimum(0);
-    progress->maximum(100);
-    progress->value(0);
+    b_start = gui_bind<Fl_Button>(g, "Start scan");
+    if (b_start) b_start->callback(start_scan_cb);
+    b_stop = gui_bind<Fl_Button>(g, "Stop");
+    if (b_stop) b_stop->callback(stop_scan_cb);
 
-    cur_file = new Fl_Box(12, 162, 690, 20, "");
-    cur_file->box(FL_FLAT_BOX);
-    cur_file->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    cur_file->labelsize(11);
+    progress = gui_first<Fl_Progress>(g);
+    if (progress) {
+        progress->minimum(0);
+        progress->maximum(100);
+        progress->value(0);
+    }
 
-    counters = new Fl_Box(12, 184, 690, 20, "Files scanned: 0    Threats: 0");
-    counters->box(FL_FLAT_BOX);
-    counters->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    /* Current-file readout: the design ships it without a label, so take
+       the first Fl_Box on the page whose label is empty. */
+    {
+        std::vector<Fl_Box*> boxes = gui_all<Fl_Box>(g);
+        for (size_t i = 0; i < boxes.size(); i++) {
+            const char* l = boxes[i]->label();
+            if (!l || !l[0]) { cur_file = boxes[i]; break; }
+        }
+    }
 
-    summary = new Fl_Box(12, 208, 940, 20,
+    /* Counters box: its text is rewritten at runtime, so match a stable
+       prefix of the design-time placeholder (same as the Home counters). */
+    counters = dynamic_cast<Fl_Box*>(gui_find_sub(g, "Files scanned:"));
+
+    summary = gui_bind<Fl_Box>(g,
         "Threats and review-only findings appear below; clean files are not listed.");
-    summary->box(FL_FLAT_BOX);
-    summary->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    summary->labelsize(11);
+    detail  = gui_bind<Fl_Box>(g, "Select an entry to see details.");
 
-    results = new Fl_Browser(12, 232, 940, 216);
-    results->callback(result_selected_cb);
-    results->when(FL_WHEN_RELEASE);
+    results = gui_first<Fl_Browser>(g);
+    if (results) {
+        results->callback(result_selected_cb);
+    }
 
-    detail = new Fl_Box(12, 456, 620, 110, "Select an entry to see details.");
-    detail->box(FL_UP_BOX);
-    detail->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    detail->labelsize(11);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Quarantine..."))
+        b->callback(quarantine_selected_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Re-scan file"))
+        b->callback(rescan_selected_cb);
 
-    Fl_Button* b_quar = new Fl_Button(644, 456, 150, 30, "Quarantine...");
-    b_quar->callback(quarantine_selected_cb);
-    Fl_Button* b_re = new Fl_Button(802, 456, 150, 30, "Re-scan file");
-    b_re->callback(rescan_selected_cb);
-
-    g->end();
+    if (!c_path || !progress || !cur_file || !counters || !results)
+        fprintf(stderr, "sentinelxp-gui: Scan page is missing one or more "
+                        "unlabeled controls (path input, progress bar, "
+                        "current-file box, counters, results browser); the "
+                        "missing ones will be inert\n");
 }
 
 /* ------------------------------------------------------------------ */
@@ -457,39 +451,26 @@ static void q_delete_all_cb(Fl_Widget*, void*) {
 static void q_refresh_cb(Fl_Widget*, void*) { gui_refresh_quarantine(); }
 
 void gui_build_quarantine(Fl_Group* g) {
-    g->begin();
+    if (!g) return;
 
-    Fl_Box* title = new Fl_Box(12, 8, 900, 22, "Quarantine");
-    title->box(FL_FLAT_BOX);
-    title->labelfont(FL_HELVETICA_BOLD);
-    title->labelsize(14);
-    title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    q_browser = gui_first<Fl_Browser>(g);
+    if (q_browser) {
+        q_browser->callback(q_selected_cb);
+    } else {
+        fprintf(stderr, "sentinelxp-gui: Quarantine browser not found in "
+                        "design - it will be inert\n");
+    }
 
-    Fl_Box* hint = new Fl_Box(12, 34, 940, 20,
-        "Files moved here by scans or by you.  Restoring puts a file back where "
-        "it was; deleting removes it permanently.");
-    hint->box(FL_FLAT_BOX);
-    hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    hint->labelsize(11);
+    q_detail = gui_bind<Fl_Box>(g, "Select an item to see details.");
 
-    q_browser = new Fl_Browser(12, 60, 940, 330);
-    q_browser->callback(q_selected_cb);
-    q_browser->when(FL_WHEN_RELEASE);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Restore..."))
+        b->callback(q_restore_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Delete..."))
+        b->callback(q_delete_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Delete all..."))
+        b->callback(q_delete_all_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Refresh"))
+        b->callback(q_refresh_cb);
 
-    q_detail = new Fl_Box(12, 400, 620, 120, "Select an item to see details.");
-    q_detail->box(FL_UP_BOX);
-    q_detail->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    q_detail->labelsize(11);
-
-    Fl_Button* b_restore = new Fl_Button(644, 400, 150, 30, "Restore...");
-    b_restore->callback(q_restore_cb);
-    Fl_Button* b_delete = new Fl_Button(802, 400, 150, 30, "Delete...");
-    b_delete->callback(q_delete_cb);
-    Fl_Button* b_delall = new Fl_Button(644, 438, 150, 30, "Delete all...");
-    b_delall->callback(q_delete_all_cb);
-    Fl_Button* b_refresh = new Fl_Button(802, 438, 150, 30, "Refresh");
-    b_refresh->callback(q_refresh_cb);
-
-    g->end();
     gui_refresh_quarantine();
 }

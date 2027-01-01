@@ -132,58 +132,59 @@ static void sandbox_run_cb(Fl_Widget*, void*) {
 }
 
 static void build_sandbox_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    sb_warn = new Fl_Box(12, 6, 916, 40,
+    sb_warn = gui_bind<Fl_Box>(tab,
         "WARNING: the sandbox is a behaviour-observation aid, NOT a security "
         "boundary.\nOnly run samples you intend to analyse, preferably inside "
         "a throwaway VM.");
-    sb_warn->box(FL_FLAT_BOX);
-    sb_warn->color(FL_RED);
-    sb_warn->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    sb_warn->labelsize(12);
 
-    sb_file = new Fl_Input(12, 52, 560, 24);
-    Fl_Button* b_browse = new Fl_Button(580, 52, 100, 24, "Browse...");
-    b_browse->callback(sandbox_browse_cb);
+    /* sb_file: first plain Fl_Input; the timeout control is an
+       Fl_Value_Input (an Fl_Input subclass) and must be skipped. */
+    {
+        std::vector<Fl_Input*> ins = gui_all<Fl_Input>(tab);
+        for (size_t i = 0; i < ins.size(); i++) {
+            if (dynamic_cast<Fl_Value_Input*>(ins[i]) == 0) {
+                sb_file = ins[i];
+                break;
+            }
+        }
+    }
 
-    Fl_Box* l1 = new Fl_Box(692, 54, 160, 20, "Timeout (ms):");
-    l1->box(FL_FLAT_BOX); l1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    sb_timeout = new Fl_Value_Input(856, 52, 72, 24);
-    sb_timeout->minimum(1000);
-    sb_timeout->maximum(600000);
-    sb_timeout->value(10000);
+    Fl_Button* b_browse = gui_bind<Fl_Button>(tab, "Browse...");
+    if (b_browse) b_browse->callback(sandbox_browse_cb);
 
-    sb_dry = new Fl_Light_Button(12, 84, 220, 26, "Dry-run (observe only)");
-    sb_dry->value(1);   /* SAFE default */
+    sb_timeout = gui_first<Fl_Value_Input>(tab);
+    if (sb_timeout) {
+        sb_timeout->minimum(1000);
+        sb_timeout->maximum(600000);
+        sb_timeout->value(10000);
+    }
 
-    sb_understand = new Fl_Check_Button(244, 86, 560, 22,
+    sb_dry = gui_bind<Fl_Light_Button>(tab, "Dry-run (observe only)");
+    if (sb_dry) sb_dry->value(1);   /* SAFE default */
+
+    sb_understand = gui_bind<Fl_Check_Button>(tab,
         "I understand this is NOT a security boundary and accept the risk of "
         "real execution.");
 
-    Fl_Button* b_run = new Fl_Button(12, 116, 160, 28, "Run in sandbox");
-    b_run->callback(sandbox_run_cb);
+    Fl_Button* b_run = gui_bind<Fl_Button>(tab, "Run in sandbox");
+    if (b_run) b_run->callback(sandbox_run_cb);
 
-    sb_verdict = new Fl_Box(184, 116, 744, 44, "No run yet.");
-    sb_verdict->box(FL_UP_BOX);
-    sb_verdict->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    sb_verdict->labelsize(11);
+    sb_verdict = gui_bind<Fl_Box>(tab, "No run yet.");
 
-    /* optional extra directories the sandbox watches for file activity */
-    Fl_Box* wl = new Fl_Box(12, 166, 280, 18, "Extra watch directories:");
-    wl->box(FL_FLAT_BOX);
-    wl->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    sb_watch = new Fl_Browser(12, 186, 280, 250);
-    Fl_Button* b_wadd = new Fl_Button(12, 442, 134, 24, "Add directory...");
-    b_wadd->callback(sb_watch_add_cb);
-    Fl_Button* b_wdel = new Fl_Button(154, 442, 138, 24, "Remove selected");
-    b_wdel->callback(sb_watch_del_cb);
+    /* optional extra directories the sandbox watches for file activity;
+       the watch browser comes first, the events browser second. */
+    {
+        std::vector<Fl_Browser*> br = gui_all<Fl_Browser>(tab);
+        if (br.size() > 0) sb_watch = br[0];
+        if (br.size() > 1) sb_events = br[1];
+    }
 
-    Fl_Box* el = new Fl_Box(304, 166, 300, 18, "Observed events:");
-    el->box(FL_FLAT_BOX);
-    el->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    sb_events = new Fl_Browser(304, 186, 624, 334);
-    tab->end();
+    Fl_Button* b_wadd = gui_bind<Fl_Button>(tab, "Add directory...");
+    if (b_wadd) b_wadd->callback(sb_watch_add_cb);
+    Fl_Button* b_wdel = gui_bind<Fl_Button>(tab, "Remove selected");
+    if (b_wdel) b_wdel->callback(sb_watch_del_cb);
 }
 
 /* ------------------------------------------------------------------ */
@@ -285,35 +286,34 @@ static void pe_analyze_cb(Fl_Widget*, void*) {
 }
 
 static void build_pe_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    pe_file = new Fl_Input(12, 10, 560, 24);
-    Fl_Button* b_browse = new Fl_Button(580, 10, 100, 24, "Browse...");
-    b_browse->callback(pe_browse_cb);
-    Fl_Button* b_run = new Fl_Button(688, 10, 140, 24, "Analyse file");
-    b_run->callback(pe_analyze_cb);
+    pe_file = gui_first<Fl_Input>(tab);
 
-    pe_sum = new Fl_Box(12, 40, 916, 44, "Static analysis of PE/ELF headers, sections and imports. No execution.");
-    pe_sum->box(FL_FLAT_BOX);
-    pe_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    pe_sum->labelsize(11);
+    Fl_Button* b_browse = gui_bind<Fl_Button>(tab, "Browse...");
+    if (b_browse) b_browse->callback(pe_browse_cb);
+    Fl_Button* b_run = gui_bind<Fl_Button>(tab, "Analyse file");
+    if (b_run) b_run->callback(pe_analyze_cb);
 
-    Fl_Box* l1 = new Fl_Box(12, 88, 300, 18, "Sections:");
-    l1->box(FL_FLAT_BOX); l1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    pe_sections = new Fl_Browser(12, 108, 460, 240);
+    pe_sum = gui_bind<Fl_Box>(tab,
+        "Static analysis of PE/ELF headers, sections and imports. No execution.");
 
-    Fl_Box* l2 = new Fl_Box(484, 88, 300, 18, "Imports:");
-    l2->box(FL_FLAT_BOX); l2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    pe_imports = new Fl_Browser(484, 108, 444, 240);
+    {
+        std::vector<Fl_Browser*> br = gui_all<Fl_Browser>(tab);
+        if (br.size() > 0) pe_sections = br[0];
+        if (br.size() > 1) pe_imports = br[1];
+    }
 
-    Fl_Box* l3 = new Fl_Box(12, 352, 300, 18, "Suspicious indicators:");
-    l3->box(FL_FLAT_BOX); l3->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    pe_susp = new Fl_Box(12, 372, 916, 120, "");
-    pe_susp->box(FL_UP_BOX);
-    pe_susp->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    pe_susp->labelsize(11);
-
-    tab->end();
+    /* pe_susp: the only unlabeled Fl_Box in the tab */
+    {
+        std::vector<Fl_Box*> boxes = gui_all<Fl_Box>(tab);
+        for (size_t i = 0; i < boxes.size(); i++) {
+            if (boxes[i]->label() == 0 || boxes[i]->label()[0] == 0) {
+                pe_susp = boxes[i];
+                break;
+            }
+        }
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -347,19 +347,17 @@ static void fn_analyze_cb(Fl_Widget*, void*) {
 }
 
 static void build_filename_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    fn_in = new Fl_Input(12, 10, 560, 24);
-    Fl_Button* b_run = new Fl_Button(580, 10, 160, 24, "Analyse filename");
-    b_run->callback(fn_analyze_cb);
+    fn_in = gui_first<Fl_Input>(tab);
 
-    fn_sum = new Fl_Box(12, 40, 916, 20,
+    Fl_Button* b_run = gui_bind<Fl_Button>(tab, "Analyse filename");
+    if (b_run) b_run->callback(fn_analyze_cb);
+
+    fn_sum = gui_bind<Fl_Box>(tab,
         "Detects double extensions, homoglyphs and other deceptive filenames.");
-    fn_sum->box(FL_FLAT_BOX);
-    fn_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
-    fn_reasons = new Fl_Browser(12, 66, 916, 430);
-    tab->end();
+    fn_reasons = gui_first<Fl_Browser>(tab);
 }
 
 /* ------------------------------------------------------------------ */
@@ -444,20 +442,18 @@ static void hash_import_cb(Fl_Widget*, void*) {
 }
 
 static void build_hashdb_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    hash_sum = new Fl_Box(12, 10, 500, 20, "");
-    hash_sum->box(FL_FLAT_BOX);
-    hash_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    hash_sum = gui_bind<Fl_Box>(tab, "Hash database: 2 known file(s).");
 
-    Fl_Button* b_lookup = new Fl_Button(12, 36, 200, 26, "Look up a file...");
-    b_lookup->callback(hash_lookup_cb);
-    Fl_Button* b_import = new Fl_Button(220, 36, 220, 26, "Import hash list...");
-    b_import->callback(hash_import_cb);
+    Fl_Button* b_lookup = gui_bind<Fl_Button>(tab, "Look up a file...");
+    if (b_lookup) b_lookup->callback(hash_lookup_cb);
+    Fl_Button* b_import = gui_bind<Fl_Button>(tab, "Import hash list...");
+    if (b_import) b_import->callback(hash_import_cb);
 
-    hash_out = new Fl_Browser(12, 70, 916, 420);
-    tab->end();
-    hash_refresh_count();
+    hash_out = gui_first<Fl_Browser>(tab);
+
+    if (hash_sum) hash_refresh_count();
 }
 
 /* ------------------------------------------------------------------ */
@@ -541,28 +537,26 @@ static void yara_scan_cb(Fl_Widget*, void*) {
 }
 
 static void build_yara_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Box* l1 = new Fl_Box(12, 8, 300, 20, "Rules directory:");
-    l1->box(FL_FLAT_BOX); l1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    yara_dir = new Fl_Input(120, 6, 480, 24);
-    Fl_Button* b_load = new Fl_Button(608, 6, 130, 24, "Load rules...");
-    b_load->callback(yara_load_cb);
-    Fl_Button* b_clear = new Fl_Button(746, 6, 100, 24, "Clear");
-    b_clear->callback(yara_clear_cb);
+    /* two plain inputs: rules directory first, file-to-scan second */
+    {
+        std::vector<Fl_Input*> ins = gui_all<Fl_Input>(tab);
+        if (ins.size() > 0) yara_dir = ins[0];
+        if (ins.size() > 1) yara_file = ins[1];
+    }
 
-    yara_sum = new Fl_Box(12, 34, 500, 20, "0 YARA rule(s) loaded.");
-    yara_sum->box(FL_FLAT_BOX);
-    yara_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    Fl_Button* b_load = gui_bind<Fl_Button>(tab, "Load rules...");
+    if (b_load) b_load->callback(yara_load_cb);
+    Fl_Button* b_clear = gui_bind<Fl_Button>(tab, "Clear");
+    if (b_clear) b_clear->callback(yara_clear_cb);
 
-    Fl_Box* l2 = new Fl_Box(12, 58, 300, 20, "File to scan:");
-    l2->box(FL_FLAT_BOX); l2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    yara_file = new Fl_Input(120, 56, 480, 24);
-    Fl_Button* b_scan = new Fl_Button(608, 56, 130, 24, "Scan file");
-    b_scan->callback(yara_scan_cb);
+    yara_sum = gui_bind<Fl_Box>(tab, "0 YARA rule(s) loaded.");
 
-    yara_matches = new Fl_Browser(12, 86, 916, 400);
-    tab->end();
+    Fl_Button* b_scan = gui_bind<Fl_Button>(tab, "Scan file");
+    if (b_scan) b_scan->callback(yara_scan_cb);
+
+    yara_matches = gui_first<Fl_Browser>(tab);
 }
 
 /* ------------------------------------------------------------------ */
@@ -572,32 +566,13 @@ static void build_yara_tab(Fl_Group* tab) {
 static Fl_Tabs* inv_tabs = 0;
 
 void gui_build_investigate(Fl_Group* g) {
-    g->begin();
+    if (!g) return;
 
-    Fl_Box* title = new Fl_Box(12, 4, 900, 22, "Investigate");
-    title->box(FL_FLAT_BOX);
-    title->labelfont(FL_HELVETICA_BOLD);
-    title->labelsize(14);
-    title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    inv_tabs = gui_first<Fl_Tabs>(g);
 
-    inv_tabs = new Fl_Tabs(12, 30, 940, 532);
-    inv_tabs->begin();
-
-    Fl_Group* t_sb = new Fl_Group(0, 24, 940, 508, "Sandbox");
-    build_sandbox_tab(t_sb);
-
-    Fl_Group* t_pe = new Fl_Group(0, 24, 940, 508, "PE info");
-    build_pe_tab(t_pe);
-
-    Fl_Group* t_fn = new Fl_Group(0, 24, 940, 508, "Filename");
-    build_filename_tab(t_fn);
-
-    Fl_Group* t_hash = new Fl_Group(0, 24, 940, 508, "Hash DB");
-    build_hashdb_tab(t_hash);
-
-    Fl_Group* t_yara = new Fl_Group(0, 24, 940, 508, "YARA");
-    build_yara_tab(t_yara);
-
-    inv_tabs->end();
-    g->end();
+    build_sandbox_tab(dynamic_cast<Fl_Group*>(gui_find(g, "Sandbox")));
+    build_pe_tab(dynamic_cast<Fl_Group*>(gui_find(g, "PE info")));
+    build_filename_tab(dynamic_cast<Fl_Group*>(gui_find(g, "Filename")));
+    build_hashdb_tab(dynamic_cast<Fl_Group*>(gui_find(g, "Hash DB")));
+    build_yara_tab(dynamic_cast<Fl_Group*>(gui_find(g, "YARA")));
 }

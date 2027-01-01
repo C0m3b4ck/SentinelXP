@@ -1,6 +1,13 @@
 /*
- * SentinelXP GUI - main: window, toolbar navigation, Home / Settings /
- * About pages, job infrastructure, timer tick, application lifecycle.
+ * SentinelXP GUI - main: application lifecycle, the design-window
+ * orchestrator that binds engine behaviour to the user's fluid design,
+ * Home / Settings / About pages, job infrastructure and timer tick.
+ *
+ * The widget tree is NOT built here: it is generated at build time from
+ * the user's sentinelxp.fl by FLUID (tools/fluid_gen.py) into
+ * build/gen/sentinelxp_gen.cxx.  gui_bind_ui() below locates the controls
+ * in that tree and wires the engine to them, so redesigning the layout in
+ * fluid reaches the binary on the next `make` with no code changes.
  *
  * See gui.h for the threading model and docs/gui-integration.md for the
  * engine safety contracts this front-end follows.
@@ -15,22 +22,22 @@
 
 #include <FL/Fl_Double_Window.H>
 #include <FL/Fl_Group.H>
-#include <FL/Fl_Browser_.H>
-#include <FL/Fl_Tabs.H>
-#include <FL/Fl_Scroll.H>
 #include <FL/Fl_Light_Button.H>
 #include <FL/Fl_Button.H>
 #include <FL/Fl_Box.H>
 #include <FL/Fl_Check_Button.H>
-#include <FL/Fl_Input.H>
-#include <FL/Fl_Scroll.H>
 #include <FL/Fl_Text_Buffer.H>
 #include <FL/Fl_Text_Display.H>
 #include <FL/Fl_File_Chooser.H>
-#include <FL/Fl_Menu_Bar.H>
 #include <FL/fl_ask.H>
 
 #include "sentinel/version.h"
+
+/* The generated design window (build/gen/sentinelxp_gen.cxx, produced from
+   the user's sentinelxp.fl at build time).  Self-declared rather than
+   #included: the generated header lives in build/gen, which is not on the
+   include path. */
+Fl_Double_Window* sentinelxp_ui_build();
 
 /* ------------------------------------------------------------------ */
 /* globals                                                             */
@@ -43,7 +50,6 @@ static Fl_Double_Window* g_win = 0;
 static Fl_Group*  g_pages[PAGE_COUNT];
 static Fl_Light_Button* g_nav[PAGE_COUNT];
 static Fl_Box*    g_status = 0;
-static Fl_Menu_Bar* g_menubar = 0;
 static Fl_Group*  g_toolbar = 0;
 
 Fl_Window* gui_window() { return g_win; }
@@ -56,6 +62,36 @@ static const char* const kPageNames[PAGE_COUNT] = {
     "Home", "Scan", "Quarantine", "Shields",
     "Tools", "Investigate", "Settings", "About"
 };
+
+/* ------------------------------------------------------------------ */
+/* generated-tree lookup (see gui.h)                                  */
+/* ------------------------------------------------------------------ */
+
+Fl_Widget* gui_find(Fl_Widget* root, const char* label) {
+    if (!root || !label) return 0;
+    if (root->label() && strcmp(root->label(), label) == 0) return root;
+    /* children()/child() are Fl_Group members in FLTK 1.1, not Fl_Widget
+       members, so only recurse into widgets that are actually groups. */
+    Fl_Group* g = dynamic_cast<Fl_Group*>(root);
+    if (!g) return 0;
+    for (int i = 0; i < g->children(); i++) {
+        Fl_Widget* r = gui_find(g->child(i), label);
+        if (r) return r;
+    }
+    return 0;
+}
+
+Fl_Widget* gui_find_sub(Fl_Widget* root, const char* sub) {
+    if (!root || !sub) return 0;
+    if (root->label() && strstr(root->label(), sub)) return root;
+    Fl_Group* g = dynamic_cast<Fl_Group*>(root);
+    if (!g) return 0;
+    for (int i = 0; i < g->children(); i++) {
+        Fl_Widget* r = gui_find_sub(g->child(i), sub);
+        if (r) return r;
+    }
+    return 0;
+}
 
 /* ------------------------------------------------------------------ */
 /* helpers                                                             */
@@ -222,13 +258,14 @@ static void page_entered(int page) {
 
 static void goto_internal(int page) {
     if (page < 0 || page >= PAGE_COUNT) return;
+    if (!g_pages[page]) return;              /* page absent from design */
     if (g_pages[page] == g_pages[g_page]) return;
-    g_pages[g_page]->hide();
+    if (g_pages[g_page]) g_pages[g_page]->hide();
     g_page = page;
     g_pages[page]->show();
     for (int i = 0; i < PAGE_COUNT; i++)
-        g_nav[i]->value(i == page ? 1 : 0);
-    g_win->redraw();
+        if (g_nav[i]) g_nav[i]->value(i == page ? 1 : 0);
+    if (g_win) g_win->redraw();
     page_entered(page);
 }
 
@@ -268,31 +305,6 @@ static void back_cb(Fl_Widget*, void*) { gui_back(); }
 static void fwd_cb(Fl_Widget*, void*)  { gui_forward(); }
 
 /* ------------------------------------------------------------------ */
-/* menu                                                                */
-/* ------------------------------------------------------------------ */
-
-static void menu_save_cb(Fl_Widget*, void*) {
-    if (gui_save_settings()) gui_set_status("Settings saved.");
-    else fl_alert("Could not save settings.");
-}
-
-static void menu_about_cb(Fl_Widget*, void*) { gui_goto_page(PAGE_ABOUT); }
-static void menu_exit_cb(Fl_Widget*, void*);
-
-/* FLTK flat menu array: FL_SUBMENU parents own the items that follow,
-   each submenu is closed by a null item, the array ends with a null. */
-static const Fl_Menu_Item g_menu[] = {
-    { "&File", 0, 0, 0, FL_SUBMENU },
-    { "&Save settings", FL_COMMAND + 's', menu_save_cb, 0, 0 },
-    { "E&xit", 0, menu_exit_cb, 0, FL_MENU_DIVIDER },
-    { 0 },
-    { "&Help", 0, 0, 0, FL_SUBMENU },
-    { "&About SentinelXP", 0, menu_about_cb, 0, 0 },
-    { 0 },
-    { 0 }
-};
-
-/* ------------------------------------------------------------------ */
 /* window close / exit                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -310,11 +322,10 @@ static void gui_shutdown_ui() {
             return;
     }
     g_quitting = true;
-    /* Persist window geometry + current page for the next start. */
-    g_eng->state().win_x = g_win->x();
-    g_eng->state().win_y = g_win->y();
-    g_eng->state().win_w = g_win->w();
-    g_eng->state().win_h = g_win->h();
+    /* Persist the current page for the next start.  Window geometry is
+       deliberately NOT persisted: the window always opens at the size the
+       user drew in sentinelxp.fl, which is the point of driving the GUI
+       from the design. */
     g_eng->state().current_panel = g_page;
     gui_save_settings();
     g_eng->save_settings();
@@ -322,7 +333,6 @@ static void gui_shutdown_ui() {
 }
 
 static void win_close_cb(Fl_Widget*, void*) { gui_shutdown_ui(); }
-static void menu_exit_cb(Fl_Widget*, void*) { gui_shutdown_ui(); }
 
 /* ------------------------------------------------------------------ */
 /* Home page                                                           */
@@ -355,6 +365,7 @@ static void rt_toggle_cb(Fl_Widget*, void*) {
 }
 
 static void light(Fl_Box* b, const char* name, bool on, std::string& cache) {
+    if (!b) return;
     std::string lbl = gui_fmt("%s\n%s", name, on ? "ACTIVE" : "OFF");
     if (lbl == cache) return;
     cache = lbl;
@@ -365,73 +376,37 @@ static void light(Fl_Box* b, const char* name, bool on, std::string& cache) {
 }
 
 void gui_build_home(Fl_Group* g) {
-    g->begin();
+    if (!g) return;
 
-    /* Version banner - design position per sentinelxp.fl: bottom of the
-       page, under the hint text.  copy_label, not the constructor: FLTK
-       stores the label pointer without copying, so a temporary's c_str()
-       would dangle. */
-    Fl_Box* ver = new Fl_Box(20, 391, 900, 34);
-    ver->copy_label(gui_fmt("SentinelXP Beta %s",
-                SentinelEngine::version().c_str()).c_str());
-    ver->box(FL_FLAT_BOX);
-    ver->labelsize(18);
-    ver->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    /* Shield lights: located by the placeholder labels the design ships
+       with.  gui_update_home rewrites them every tick, so this lookup runs
+       exactly once, before the first update. */
+    h_rt_light  = (Fl_Box*)gui_find(g, "Real-time\nOFF");
+    h_net_light = (Fl_Box*)gui_find(g, "Network\nOFF");
+    h_wd_light  = (Fl_Box*)gui_find(g, "Watchdog\nOFF");
+    if (!h_rt_light || !h_net_light || !h_wd_light)
+        fprintf(stderr, "sentinelxp-gui: Home shield lights not found in design\n");
 
-    /* shield lights */
-    Fl_Box* lbl = new Fl_Box(20, 84, 300, 20, "Protection status:");
-    lbl->box(FL_FLAT_BOX);
-    lbl->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    /* Counters box: its text is refreshed at runtime, so match a stable
+       prefix of the design-time placeholder rather than the whole label. */
+    h_counters = (Fl_Box*)gui_find_sub(g, "Files scanned");
 
-    h_rt_light  = new Fl_Box(20, 108, 180, 64, "Real-time\nOFF");
-    h_net_light = new Fl_Box(212, 108, 180, 64, "Network\nOFF");
-    h_wd_light  = new Fl_Box(404, 108, 180, 64, "Watchdog\nOFF");
-    Fl_Box* lights[3] = { h_rt_light, h_net_light, h_wd_light };
-    for (int i = 0; i < 3; i++) {
-        lights[i]->box(FL_FLAT_BOX);
-        lights[i]->color(FL_RED);
-        lights[i]->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
-        lights[i]->labelsize(13);
-    }
+    /* Actions. */
+    h_rt_toggle = gui_bind<Fl_Button>(g, "Toggle real-time protection");
+    if (h_rt_toggle) h_rt_toggle->callback(rt_toggle_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Quick scan now"))
+        b->callback(scan_now_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Full system scan"))
+        b->callback(scan_full_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Open Quarantine"))
+        b->callback(open_quarantine_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Settings"))
+        b->callback(open_settings_cb);
 
-    h_counters = new Fl_Box(20, 188, 564, 64, "");
-    h_counters->box(FL_UP_BOX);
-    h_counters->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-
-    /* actions */
-    h_rt_toggle = new Fl_Button(620, 108, 320, 30, "Toggle real-time protection");
-    h_rt_toggle->callback(rt_toggle_cb);
-
-    Fl_Button* b_quick = new Fl_Button(620, 146, 320, 30, "Quick scan now");
-    b_quick->callback(scan_now_cb);
-
-    Fl_Button* b_full = new Fl_Button(620, 184, 320, 30, "Full system scan");
-    b_full->callback(scan_full_cb);
-
-    Fl_Button* b_q = new Fl_Button(620, 222, 155, 30, "Open Quarantine");
-    b_q->callback(open_quarantine_cb);
-    Fl_Button* b_s = new Fl_Button(785, 222, 155, 30, "Settings");
-    b_s->callback(open_settings_cb);
-
-    Fl_Box* hint = new Fl_Box(20, 268, 920, 120,
-        "SentinelXP protects this machine with a hash-based scanner, real-time\n"
-        "file monitoring, a network connection monitor, a port fortifier, a\n"
-        "system-directory watchdog, cache/temp cleaners, a PUP scan, an\n"
-        "integrity checker, a rootkit scan, a metadata wiper and an active\n"
-        "analysis sandbox.\n"
-        "\n"
-        "Use the toolbar above to navigate.  Destructive actions always ask\n"
-        "for confirmation; the sandbox defaults to dry-run.");
-    hint->box(FL_FLAT_BOX);
-    hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    hint->labelsize(12);
-
-    g->end();
     gui_update_home();
 }
 
 void gui_update_home() {
-    if (!h_rt_light) return;
     light(h_rt_light, "Real-time", g_eng->realtime_running(), h_last_rt);
     light(h_net_light, "Network", g_eng->network_running(), h_last_net);
     light(h_wd_light, "Watchdog", g_eng->sysdir_monitor().is_running(), h_last_wd);
@@ -439,7 +414,7 @@ void gui_update_home() {
     AppState& st = g_eng->state();
     std::string c = gui_fmt("Files scanned: %d      Threats found: %d      Quarantined: %d",
                             st.total_files_scanned, st.threats_found, st.files_quarantined);
-    if (c != h_last_counters) {
+    if (h_counters && c != h_last_counters) {
         h_last_counters = c;
         h_counters->copy_label(c.c_str());
         h_counters->redraw();
@@ -457,11 +432,6 @@ void gui_scan_start(int mode) {
 /* Settings page                                                       */
 /* ------------------------------------------------------------------ */
 
-struct SettingRow {
-    bool* field;
-    const char* label;
-};
-
 static Fl_Check_Button* s_checks[32];
 static bool* s_targets[32];
 static int s_nchecks = 0;
@@ -471,16 +441,6 @@ static Fl_Box* s_pathbox = 0;
 
 static void setting_cb(Fl_Widget* w, void* v) {
     *(bool*)v = (((Fl_Check_Button*)w)->value() != 0);
-}
-
-static void add_setting_row(Fl_Group* parent, int y, const SettingRow& row) {
-    Fl_Check_Button* cb = new Fl_Check_Button(20, y, 420, 22, row.label);
-    cb->value((row.field && *row.field) ? 1 : 0);
-    cb->callback(setting_cb, row.field);
-    s_checks[s_nchecks] = cb;
-    s_targets[s_nchecks] = row.field;
-    s_nchecks++;
-    (void)parent;
 }
 
 static void save_settings_cb(Fl_Widget*, void*) {
@@ -517,111 +477,72 @@ bool gui_save_settings() {
 }
 
 void gui_build_settings(Fl_Group* g) {
-    g->begin();
-    Fl_Scroll* sc = new Fl_Scroll(0, 0, 964, 592);
-    sc->type(Fl_Scroll::VERTICAL);
-    sc->begin();
-
-    int y = 10;
-    Fl_Box* grp = new Fl_Box(20, y, 900, 20, "Protection");
-    grp->box(FL_FLAT_BOX); grp->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    grp->labelfont(FL_HELVETICA_BOLD); y += 24;
-
-    static const SettingRow protection[] = {
-        { 0, "Real-time protection" }, { 0, "File monitor" },
-        { 0, "Behaviour blocker" }, { 0, "Clipboard protector" },
-        { 0, "Port fortifier" }, { 0, "Auto-quarantine (high confidence only)" },
-        { 0, "Vigilant mode" }, { 0, "Anti-lockout" }
-    };
+    if (!g) return;
     AppState& st = g_eng->state();
-    bool* pf[] = { &st.real_time_protection, &st.file_monitor, &st.behaviour_blocker,
-                   &st.clipboard_protector, &st.port_fortifier, &st.auto_quarantine,
-                   &st.vigilant_mode, &st.anti_lockout };
-    for (int i = 0; i < 8; i++) {
-        SettingRow r; r.field = pf[i]; r.label = protection[i].label;
-        add_setting_row(sc, y, r);
-        y += 24;
-    }
 
-    y += 12;
-    grp = new Fl_Box(20, y, 900, 20, "Network");
-    grp->box(FL_FLAT_BOX); grp->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    grp->labelfont(FL_HELVETICA_BOLD); y += 24;
-
-    static const char* net_labels[] = {
-        "Network monitor", "Anti-phishing", "MITM detector", "Packet inspector",
-        "Download prevention", "Enable blacklist", "Block suspicious countries"
+    /* Each row maps a design checkbox (found by its label) to the AppState
+       field it toggles.  setting_cb writes through to the field;
+       gui_refresh_settings reads it back.  The design owns layout, so this
+       only wires behavior. */
+    struct Row { const char* label; bool* field; };
+    const Row rows[] = {
+        { "Real-time protection",                   &st.real_time_protection },
+        { "File monitor",                           &st.file_monitor },
+        { "Behaviour blocker",                      &st.behaviour_blocker },
+        { "Clipboard protector",                    &st.clipboard_protector },
+        { "Port fortifier",                         &st.port_fortifier },
+        { "Auto-quarantine (high confidence only)", &st.auto_quarantine },
+        { "Vigilant mode",                          &st.vigilant_mode },
+        { "Anti-lockout",                           &st.anti_lockout },
+        { "Network monitor",                        &st.network_monitor },
+        { "Anti-phishing",                          &st.anti_phishing },
+        { "MITM detector",                          &st.mitm_detector },
+        { "Packet inspector",                       &st.packet_inspector },
+        { "Download prevention",                    &st.download_prevention },
+        { "Enable blacklist",                       &st.enable_blacklist },
+        { "Block suspicious countries",             &st.block_suspicious_countries },
+        { "Scan hidden files",                      &st.scan_hidden_files },
+        { "Scan archives",                          &st.scan_archives },
+        { "Inspect executables (PE heuristics)",    &st.inspect_executables },
+        { "Fuzzy hashing",                          &st.fuzzy_hash },
+        { "Play alert sound",                       &st.play_alert_sound },
+        { "Start with Windows",                     &st.start_with_windows },
+        { "Minimize to tray",                       &st.minimize_to_tray },
+        { "Check for updates",                      &st.check_updates }
     };
-    bool* nf[] = { &st.network_monitor, &st.anti_phishing, &st.mitm_detector,
-                   &st.packet_inspector, &st.download_prevention, &st.enable_blacklist,
-                   &st.block_suspicious_countries };
-    for (int i = 0; i < 7; i++) {
-        SettingRow r; r.field = nf[i]; r.label = net_labels[i];
-        add_setting_row(sc, y, r);
-        y += 24;
+    const int n = (int)(sizeof(rows) / sizeof(rows[0]));
+    for (int i = 0; i < n; i++) {
+        Fl_Check_Button* cb = gui_bind<Fl_Check_Button>(g, rows[i].label);
+        if (!cb) continue;
+        cb->value(rows[i].field && *rows[i].field ? 1 : 0);
+        cb->callback(setting_cb, rows[i].field);
+        if (s_nchecks < 32) {
+            s_checks[s_nchecks] = cb;
+            s_targets[s_nchecks] = rows[i].field;
+            s_nchecks++;
+        }
     }
 
-    y += 12;
-    grp = new Fl_Box(20, y, 900, 20, "Scanning");
-    grp->box(FL_FLAT_BOX); grp->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    grp->labelfont(FL_HELVETICA_BOLD); y += 24;
-
-    static const char* scan_labels[] = {
-        "Scan hidden files", "Scan archives", "Inspect executables (PE heuristics)",
-        "Fuzzy hashing"
-    };
-    bool* sf[] = { &st.scan_hidden_files, &st.scan_archives, &st.inspect_executables,
-                   &st.fuzzy_hash };
-    for (int i = 0; i < 4; i++) {
-        SettingRow r; r.field = sf[i]; r.label = scan_labels[i];
-        add_setting_row(sc, y, r);
-        y += 24;
+    /* Telemetry toggles are live (persisted separately from the ini rows). */
+    s_tel_enabled = gui_bind<Fl_Check_Button>(g, "Enable telemetry");
+    if (s_tel_enabled) {
+        s_tel_enabled->value(g_eng->telemetry().enabled() ? 1 : 0);
+        s_tel_enabled->callback(tel_enabled_cb);
+    }
+    s_tel_anon = gui_bind<Fl_Check_Button>(g, "Anonymize subjects (hash paths)");
+    if (s_tel_anon) {
+        s_tel_anon->value(g_eng->telemetry().anonymize() ? 1 : 0);
+        s_tel_anon->callback(tel_anon_cb);
     }
 
-    y += 12;
-    grp = new Fl_Box(20, y, 900, 20, "Interface");
-    grp->box(FL_FLAT_BOX); grp->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    grp->labelfont(FL_HELVETICA_BOLD); y += 24;
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Save settings"))
+        b->callback(save_settings_cb);
+    if (Fl_Button* b = gui_bind<Fl_Button>(g, "Reset to defaults..."))
+        b->callback(reset_settings_cb);
 
-    static const char* if_labels[] = {
-        "Play alert sound", "Start with Windows", "Minimize to tray", "Check for updates"
-    };
-    bool* iff[] = { &st.play_alert_sound, &st.start_with_windows, &st.minimize_to_tray,
-                    &st.check_updates };
-    for (int i = 0; i < 4; i++) {
-        SettingRow r; r.field = iff[i]; r.label = if_labels[i];
-        add_setting_row(sc, y, r);
-        y += 24;
-    }
+    /* Configuration-path readout: refreshed at runtime, so match its prefix. */
+    s_pathbox = (Fl_Box*)gui_find_sub(g, "Configuration file:");
 
-    y += 12;
-    grp = new Fl_Box(20, y, 900, 20, "Telemetry (anonymous usage statistics)");
-    grp->box(FL_FLAT_BOX); grp->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    grp->labelfont(FL_HELVETICA_BOLD); y += 24;
-
-    s_tel_enabled = new Fl_Check_Button(20, y, 420, 22, "Enable telemetry");
-    s_tel_enabled->value(g_eng->telemetry().enabled() ? 1 : 0);
-    s_tel_enabled->callback(tel_enabled_cb);
-    y += 24;
-    s_tel_anon = new Fl_Check_Button(20, y, 420, 22, "Anonymize subjects (hash paths)");
-    s_tel_anon->value(g_eng->telemetry().anonymize() ? 1 : 0);
-    s_tel_anon->callback(tel_anon_cb);
-    y += 32;
-
-    Fl_Button* b_save = new Fl_Button(20, y, 160, 30, "Save settings");
-    b_save->callback(save_settings_cb);
-    Fl_Button* b_reset = new Fl_Button(196, y, 200, 30, "Reset to defaults...");
-    b_reset->callback(reset_settings_cb);
-    y += 44;
-
-    s_pathbox = new Fl_Box(20, y, 900, 40, "");
-    s_pathbox->box(FL_FLAT_BOX);
-    s_pathbox->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    s_pathbox->labelsize(11);
-
-    sc->end();
-    g->end();
-    g->add(sc);
     gui_refresh_settings();
 }
 
@@ -646,18 +567,17 @@ void gui_refresh_settings() {
 static Fl_Text_Buffer* about_buf = 0;
 
 void gui_build_about(Fl_Group* g) {
-    g->begin();
-    Fl_Box* title = new Fl_Box(20, 16, 900, 30, "About SentinelXP");
-    title->box(FL_FLAT_BOX);
-    title->labelfont(FL_HELVETICA_BOLD);
-    title->labelsize(16);
-    title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-
+    if (!g) return;
+    /* The design's About page carries a single unlabeled Fl_Text_Display;
+       the "About SentinelXP" title is a static box in the design.  Font and
+       size are left exactly as drawn (the design owns appearance). */
+    Fl_Text_Display* d = gui_first<Fl_Text_Display>(g);
+    if (!d) {
+        fprintf(stderr, "sentinelxp-gui: About text display not found in design\n");
+        return;
+    }
     about_buf = new Fl_Text_Buffer();
-    Fl_Text_Display* d = new Fl_Text_Display(20, 56, 920, 480);
     d->buffer(about_buf);
-    d->textfont(FL_COURIER);
-    d->textsize(12);
 
     std::string txt = gui_fmt(
 "SentinelXP %s  (codename \"%s\")\n"
@@ -691,7 +611,6 @@ void gui_build_about(Fl_Group* g) {
         SENTINEL_URL_STRING,
         "1.1.10");
     about_buf->text(txt.c_str());
-    g->end();
 }
 
 /* ------------------------------------------------------------------ */
@@ -718,129 +637,55 @@ void gui_tick() {
 }
 
 /* ------------------------------------------------------------------ */
-/* resizable main window                                               */
+/* design-window orchestrator                                          */
 /* ------------------------------------------------------------------ */
 
-/* FLTK's anchor model cannot express this chrome layout, so relayout
-   explicitly on every resize event. */
-class GuiWindow : public Fl_Double_Window {
-public:
-    GuiWindow(int W, int H, const char* l) : Fl_Double_Window(W, H, l) {}
-    void resize(int X, int Y, int W, int H);
-};
+/* Locates the chrome + pages in the generated design window and wires the
+   engine behaviour to them.  The design exports its widgets in a fixed
+   order: toolbar, then the eight page groups, then the status bar.  Pages
+   carry no labels, so they are identified positionally (nav light i <->
+   page i); a missing or mis-typed child is reported and that page simply
+   stays inert rather than crashing. */
+static void gui_bind_ui(Fl_Double_Window* w) {
+    g_win = w;
+    if (!w) {
+        fprintf(stderr, "sentinelxp-gui: no design window\n");
+        return;
+    }
+    w->callback(win_close_cb);
 
-/* stretch browsers/scrolls/tabs so content tracks the window size */
-static void gui_stretch_group(Fl_Group* g) {
-    const int W = g->w(), H = g->h();
-    for (int i = 0; i < g->children(); i++) {
-        Fl_Widget* o = g->child(i);
-        if (Fl_Browser_* b = dynamic_cast<Fl_Browser_*>(o)) {
-            int nw = W - b->x() - 12;
-            int nh = b->h();
-            if (b->y() + b->h() >= H - 40) nh = H - 12 - b->y();
-            if (nw < 60) nw = 60;
-            if (nh < 60) nh = 60;
-            b->resize(b->x(), b->y(), nw, nh);
-        } else if (Fl_Tabs* t = dynamic_cast<Fl_Tabs*>(o)) {
-            t->resizable(0);
-            t->resize(t->x(), t->y(), W - t->x() - 12, H - t->y() - 8);
-            for (int j = 0; j < t->children(); j++) {
-                Fl_Widget* p = t->child(j);
-                p->resize(0, 24, t->w(), t->h() - 24);
-                if (Fl_Group* pg = dynamic_cast<Fl_Group*>(p)) {
-                    pg->resizable(0);
-                    gui_stretch_group(pg);
-                }
+    g_toolbar = (w->children() > 0) ? dynamic_cast<Fl_Group*>(w->child(0)) : 0;
+    for (int i = 0; i < PAGE_COUNT; i++) {
+        int idx = 1 + i;
+        g_pages[i] = (idx < w->children())
+                   ? dynamic_cast<Fl_Group*>(w->child(idx)) : 0;
+        if (!g_pages[i])
+            fprintf(stderr, "sentinelxp-gui: design is missing the '%s' page\n",
+                    kPageNames[i]);
+    }
+    for (int i = 0; i < w->children(); i++) {
+        Fl_Box* b = dynamic_cast<Fl_Box*>(w->child(i));
+        if (b && b->box() == FL_THIN_DOWN_BOX) { g_status = b; break; }
+    }
+    if (!g_status)
+        fprintf(stderr, "sentinelxp-gui: status bar not found in design\n");
+
+    if (g_toolbar) {
+        if (Fl_Button* b = gui_bind<Fl_Button>(g_toolbar, "Back"))
+            b->callback(back_cb);
+        if (Fl_Button* b = gui_bind<Fl_Button>(g_toolbar, "Forward"))
+            b->callback(fwd_cb);
+        for (int i = 0; i < PAGE_COUNT; i++) {
+            g_pageids[i] = i;
+            g_nav[i] = gui_bind<Fl_Light_Button>(g_toolbar, kPageNames[i]);
+            if (g_nav[i]) {
+                g_nav[i]->user_data(&g_pageids[i]);
+                g_nav[i]->callback(nav_cb);
             }
-        } else if (Fl_Scroll* s = dynamic_cast<Fl_Scroll*>(o)) {
-            s->resizable(0);
-            s->resize(s->x(), s->y(), W - s->x() - 12, H - s->y() - 8);
-        } else if (Fl_Text_Display* td = dynamic_cast<Fl_Text_Display*>(o)) {
-            int nw = W - td->x() - 12;
-            int nh = td->h();
-            if (td->y() + td->h() >= H - 40) nh = H - 12 - td->y();
-            if (nw < 60) nw = 60;
-            if (nh < 60) nh = 60;
-            td->resize(td->x(), td->y(), nw, nh);
         }
+    } else {
+        fprintf(stderr, "sentinelxp-gui: toolbar not found in design\n");
     }
-}
-
-void GuiWindow::resize(int X, int Y, int W, int H) {
-    Fl_Double_Window::resize(X, Y, W, H);
-    if (g_menubar) g_menubar->resize(0, 0, W, 24);
-    if (g_toolbar) g_toolbar->resize(0, 24, W, 34);
-    for (int i = 0; i < PAGE_COUNT; i++) {
-        if (!g_pages[i]) continue;
-        g_pages[i]->resizable(0);
-        g_pages[i]->resize(8, 60, W - 16, H - 86);
-    }
-    if (g_status) g_status->resize(0, H - 24, W, 24);
-    for (int i = 0; i < PAGE_COUNT; i++)
-        if (g_pages[i]) gui_stretch_group(g_pages[i]);
-}
-
-/* ------------------------------------------------------------------ */
-/* UI construction (shared by the normal run and --export-fl)          */
-/* ------------------------------------------------------------------ */
-
-/* Builds the entire widget tree (window, chrome, pages) without showing
-   anything.  Geometry comes from the persisted state so the exported
-   design matches the window the user actually sees. */
-static void gui_build_ui(SentinelEngine& engine) {
-    const AppState& st = engine.state();
-
-    /* window - restore the persisted size when present */
-    int W = 980, H = 680;
-    if (st.win_w >= 640 && st.win_h >= 480) { W = st.win_w; H = st.win_h; }
-
-    g_win = new GuiWindow(W, H,
-        gui_dup(gui_fmt("SentinelXP Beta %s",
-                SentinelEngine::version().c_str())));
-    g_win->resizable(0);
-    g_win->size_range(640, 480, 0, 0);
-    g_win->callback(win_close_cb);
-    /* Restore position only when a real one was persisted: (0,0) is the
-       first-run/WM default, not a user choice. */
-    if (st.win_x != 0 || st.win_y != 0)
-        g_win->resize(st.win_x, st.win_y, W, H);
-
-    g_menubar = new Fl_Menu_Bar(0, 0, W, 24);
-    g_menubar->menu(g_menu);
-
-    /* toolbar */
-    g_toolbar = new Fl_Group(0, 24, W, 34);
-    g_toolbar->box(FL_THIN_UP_BOX);
-    g_toolbar->begin();
-
-    Fl_Button* b_back = new Fl_Button(8, 4, 64, 26, "Back");
-    b_back->callback(back_cb);
-    Fl_Button* b_fwd = new Fl_Button(76, 4, 76, 26, "Forward");
-    b_fwd->callback(fwd_cb);
-
-    int x = 168;
-    for (int i = 0; i < PAGE_COUNT; i++) {
-        g_pageids[i] = i;
-        g_nav[i] = new Fl_Light_Button(x, 4, 96, 26, kPageNames[i]);
-        g_nav[i]->user_data(&g_pageids[i]);
-        g_nav[i]->callback(nav_cb);
-        x += 100;
-    }
-    g_toolbar->end();
-
-    /* pages.  The Fl_Group ctor calls begin(), which makes the new group the
-       "current" group for parent-less widget construction - so every page
-       must be end()ed here or the next page (and the status bar) would be
-       parented INTO it and hidden whenever this page is hidden. */
-    const int PY = 60, PH = H - PY - 26;
-    g_pages[PAGE_HOME]       = new Fl_Group(8, PY, W - 16, PH);  g_pages[PAGE_HOME]->end();
-    g_pages[PAGE_SCAN]       = new Fl_Group(8, PY, W - 16, PH);  g_pages[PAGE_SCAN]->end();
-    g_pages[PAGE_QUARANTINE] = new Fl_Group(8, PY, W - 16, PH);  g_pages[PAGE_QUARANTINE]->end();
-    g_pages[PAGE_SHIELDS]    = new Fl_Group(8, PY, W - 16, PH);  g_pages[PAGE_SHIELDS]->end();
-    g_pages[PAGE_TOOLS]      = new Fl_Group(8, PY, W - 16, PH);  g_pages[PAGE_TOOLS]->end();
-    g_pages[PAGE_INVESTIGATE]= new Fl_Group(8, PY, W - 16, PH);  g_pages[PAGE_INVESTIGATE]->end();
-    g_pages[PAGE_SETTINGS]   = new Fl_Group(8, PY, W - 16, PH);  g_pages[PAGE_SETTINGS]->end();
-    g_pages[PAGE_ABOUT]      = new Fl_Group(8, PY, W - 16, PH);  g_pages[PAGE_ABOUT]->end();
 
     gui_build_home(g_pages[PAGE_HOME]);
     gui_build_scan(g_pages[PAGE_SCAN]);
@@ -850,17 +695,6 @@ static void gui_build_ui(SentinelEngine& engine) {
     gui_build_investigate(g_pages[PAGE_INVESTIGATE]);
     gui_build_settings(g_pages[PAGE_SETTINGS]);
     gui_build_about(g_pages[PAGE_ABOUT]);
-
-    for (int i = 1; i < PAGE_COUNT; i++) g_pages[i]->hide();
-    g_pages[PAGE_HOME]->show();
-    for (int i = 0; i < PAGE_COUNT; i++) g_nav[i]->value(i == PAGE_HOME ? 1 : 0);
-
-    /* status bar */
-    g_status = new Fl_Box(0, H - 24, W, 24, "Ready");
-    g_status->box(FL_THIN_DOWN_BOX);
-    g_status->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-
-    g_win->end();
 }
 
 /* ------------------------------------------------------------------ */
@@ -868,26 +702,10 @@ static void gui_build_ui(SentinelEngine& engine) {
 /* ------------------------------------------------------------------ */
 
 int main(int argc, char** argv) {
-    /* Hidden design-export mode: build the whole UI headlessly, write a
-       FLUID (.fl) description of it and exit without showing anything. */
-    bool do_export = false;
-    std::string export_path = "sentinelxp.fl";
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--export-fl") == 0) {
-            do_export = true;
-            if (i + 1 < argc && argv[i + 1][0] != '-')
-                export_path = argv[++i];
-        }
-    }
-
     SentinelEngine engine;
     g_eng = &engine;
 
     if (!engine.init()) {
-        if (do_export) {
-            fprintf(stderr, "SentinelXP: engine initialization failed.\n");
-            return 1;
-        }
         fl_alert("SentinelXP: engine initialization failed.\n"
                  "Check that the application directory is writable.");
         return 1;
@@ -901,37 +719,35 @@ int main(int argc, char** argv) {
     g_job.on_done_arg = 0;
     g_job.name[0] = 0;
 
-    gui_build_ui(engine);
-
-    if (do_export) {
-        gui_export_fl(export_path.c_str());
-        printf("wrote %s\n", export_path.c_str());
-        engine.shutdown();
-        g_eng = 0;
-        return 0;
-    }
+    /* Build the widget tree from the user's fluid design, then bind the
+       engine behaviour to it. */
+    Fl_Double_Window* w = sentinelxp_ui_build();
+    gui_bind_ui(w);
 
     engine.telemetry_begin_session();
-    g_win->show(argc, argv);
 
-    /* restore last page */
-    int panel = engine.state().current_panel;
-    int start_page = PAGE_HOME;
-    switch (panel) {
-        case AppState::PANEL_HOME:     start_page = PAGE_HOME; break;
-        case AppState::PANEL_SCAN:     start_page = PAGE_SCAN; break;
-        case AppState::PANEL_SHIELDS:  start_page = PAGE_SHIELDS; break;
-        case AppState::PANEL_TOOLS:    start_page = PAGE_TOOLS; break;
-        case AppState::PANEL_SETTINGS: start_page = PAGE_SETTINGS; break;
-        case AppState::PANEL_ABOUT:    start_page = PAGE_ABOUT; break;
+    /* The design exports all pages hidden, so show the page that was
+       current at last exit explicitly. */
+    int start = PAGE_HOME;
+    switch (engine.state().current_panel) {
+        case AppState::PANEL_HOME:     start = PAGE_HOME; break;
+        case AppState::PANEL_SCAN:     start = PAGE_SCAN; break;
+        case AppState::PANEL_SHIELDS:  start = PAGE_SHIELDS; break;
+        case AppState::PANEL_TOOLS:    start = PAGE_TOOLS; break;
+        case AppState::PANEL_SETTINGS: start = PAGE_SETTINGS; break;
+        case AppState::PANEL_ABOUT:    start = PAGE_ABOUT; break;
         default: break;
     }
-    if (start_page != PAGE_HOME) {
-        gui_goto_page(start_page);
-    } else {
-        g_hist.push_back(PAGE_HOME);
-        g_histpos = 0;
-    }
+    if (!g_pages[start]) start = PAGE_HOME;
+    g_page = start;
+    if (g_pages[g_page]) g_pages[g_page]->show();
+    for (int i = 0; i < PAGE_COUNT; i++)
+        if (g_nav[i]) g_nav[i]->value(i == g_page ? 1 : 0);
+    g_hist.push_back(g_page);
+    g_histpos = 0;
+
+    w->show(argc, argv);
+    if (g_pages[g_page]) page_entered(g_page);
 
     /* load persisted hardening answers so the Tools tab reflects them */
     engine.survey().load_answers(gui_hardening_path());

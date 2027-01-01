@@ -20,6 +20,36 @@
 #include <FL/fl_ask.H>
 
 /* ------------------------------------------------------------------ */
+/* design-tree binding helpers (local)                                  */
+/* ------------------------------------------------------------------ */
+
+/* First Fl_Box under `root` whose label contains `sub`, else 0.
+   Used for the unlabeled/refreshed boxes whose design-time text differs. */
+static Fl_Box* find_box_by_substr(Fl_Widget* root, const char* sub) {
+    if (!root || !sub) return 0;
+    std::vector<Fl_Box*> boxes = gui_all<Fl_Box>(root);
+    for (size_t i = 0; i < boxes.size(); i++) {
+        const char* l = boxes[i]->label();
+        if (l && strstr(l, sub)) return boxes[i];
+    }
+    return 0;
+}
+
+/* Every Fl_Button under `root` labeled exactly `label`, in child order.
+   For labels the design repeats within one tab ("Add"/"Remove"). */
+static std::vector<Fl_Button*> find_buttons_by_label(Fl_Widget* root, const char* label) {
+    std::vector<Fl_Button*> out;
+    if (!root || !label) return out;
+    std::vector<Fl_Button*> all = gui_all<Fl_Button>(root);
+    for (size_t i = 0; i < all.size(); i++) {
+        Fl_Button* b = all[i];
+        if (b->label() && strcmp(b->label(), label) == 0)
+            out.push_back(b);
+    }
+    return out;
+}
+
+/* ------------------------------------------------------------------ */
 /* tab 1: real-time monitor                                            */
 /* ------------------------------------------------------------------ */
 
@@ -71,25 +101,32 @@ static void rt_clear_cb(Fl_Widget*, void*) {
 }
 
 static void build_realtime_tab(Fl_Group* tab) {
-    tab->begin();
-    rt_dir = new Fl_Input(12, 10, 620, 24);
-    std::string d = Platform::temp_dir();
-    rt_dir->value(gui_dup(d));
-    Fl_Box* l = new Fl_Box(640, 12, 200, 20, "Directory to watch:");
-    l->box(FL_FLAT_BOX); l->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    if (!tab) return;
 
-    rt_on = new Fl_Light_Button(12, 42, 180, 28, "Real-time protection");
-    rt_on->value(g_eng->realtime_running() ? 1 : 0);
-    rt_on->callback(rt_toggle_cb);
+    rt_dir = gui_first<Fl_Input>(tab);
+    if (rt_dir) {
+        std::string d = Platform::temp_dir();
+        rt_dir->value(gui_dup(d));
+    } else {
+        fprintf(stderr, "sentinelxp-gui: 'Real-time' directory input not found - it will be inert\n");
+    }
 
-    Fl_Button* b_refresh = new Fl_Button(200, 42, 110, 28, "Refresh");
-    b_refresh->callback(rt_refresh);
+    rt_on = gui_bind<Fl_Light_Button>(tab, "Real-time protection");
+    if (rt_on) {
+        rt_on->value(g_eng->realtime_running() ? 1 : 0);
+        rt_on->callback(rt_toggle_cb);
+    }
 
-    Fl_Button* b_clear = new Fl_Button(318, 42, 110, 28, "Clear events");
-    b_clear->callback(rt_clear_cb);
+    Fl_Button* b_refresh = gui_bind<Fl_Button>(tab, "Refresh");
+    if (b_refresh) b_refresh->callback(rt_refresh);
 
-    rt_events = new Fl_Browser(12, 78, 916, 430);
-    tab->end();
+    Fl_Button* b_clear = gui_bind<Fl_Button>(tab, "Clear events");
+    if (b_clear) b_clear->callback(rt_clear_cb);
+
+    rt_events = gui_first<Fl_Browser>(tab);
+    if (!rt_events)
+        fprintf(stderr, "sentinelxp-gui: 'Real-time' event browser not found - it will be inert\n");
+
     rt_refresh();
 }
 
@@ -157,18 +194,22 @@ static void clip_clear_cb(Fl_Widget*, void*) {
 }
 
 static void build_clipboard_tab(Fl_Group* tab) {
-    tab->begin();
-    clip_on = new Fl_Light_Button(12, 10, 220, 28, "Clipboard protection");
-    clip_on->callback(clip_toggle_cb);
-    Fl_Button* b_clear = new Fl_Button(240, 10, 120, 28, "Clear events");
-    b_clear->callback(clip_clear_cb);
-    clip_hint = new Fl_Box(380, 12, 560, 22,
-        "Clipboard protection is disabled - enable it in Settings.");
-    clip_hint->box(FL_FLAT_BOX);
-    clip_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    if (!tab) return;
 
-    clip_events = new Fl_Browser(12, 46, 916, 462);
-    tab->end();
+    clip_on = gui_bind<Fl_Light_Button>(tab, "Clipboard protection");
+    if (clip_on) clip_on->callback(clip_toggle_cb);
+
+    Fl_Button* b_clear = gui_bind<Fl_Button>(tab, "Clear events");
+    if (b_clear) b_clear->callback(clip_clear_cb);
+
+    clip_hint = find_box_by_substr(tab, "Clipboard protection is disabled");
+    if (!clip_hint)
+        fprintf(stderr, "sentinelxp-gui: 'Clipboard' hint box not found - it will be inert\n");
+
+    clip_events = gui_first<Fl_Browser>(tab);
+    if (!clip_events)
+        fprintf(stderr, "sentinelxp-gui: 'Clipboard' event browser not found - it will be inert\n");
+
     clip_refresh();
 }
 
@@ -263,36 +304,59 @@ static void net_phishing_cb(Fl_Widget*, void*) {
 }
 
 static void build_network_tab(Fl_Group* tab) {
-    tab->begin();
-    net_on = new Fl_Light_Button(12, 10, 180, 28, "Network monitor");
-    net_on->value(g_eng->network_running() ? 1 : 0);
-    net_on->callback(net_toggle_cb);
+    if (!tab) return;
 
-    Fl_Button* b_refresh = new Fl_Button(200, 10, 110, 28, "Refresh");
-    b_refresh->callback(net_refresh);
+    net_on = gui_bind<Fl_Light_Button>(tab, "Network monitor");
+    if (net_on) {
+        net_on->value(g_eng->network_running() ? 1 : 0);
+        net_on->callback(net_toggle_cb);
+    }
 
-    net_stats = new Fl_Box(320, 12, 620, 22, "");
-    net_stats->box(FL_FLAT_BOX);
-    net_stats->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    Fl_Button* b_refresh = gui_bind<Fl_Button>(tab, "Refresh");
+    if (b_refresh) b_refresh->callback(net_refresh);
 
-    url_in = new Fl_Input(12, 46, 480, 24);
-    Fl_Button* b_url = new Fl_Button(500, 46, 130, 24, "Check URL/domain");
-    b_url->callback(url_check_cb);
-    url_out = new Fl_Box(640, 48, 300, 20, "");
-    url_out->box(FL_FLAT_BOX);
-    url_out->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    /* The three boxes in this tab: stats (label refreshed at runtime,
+       design text mentions "connection(s)"), verdict (unlabeled) and the
+       gate hint (design text mentions "Anti-phishing"). */
+    net_stats = find_box_by_substr(tab, "connection(s)");
+    if (!net_stats)
+        fprintf(stderr, "sentinelxp-gui: 'Network' stats box not found - it will be inert\n");
+    url_in = gui_first<Fl_Input>(tab);
+    if (!url_in)
+        fprintf(stderr, "sentinelxp-gui: 'Network' URL input not found - it will be inert\n");
 
-    Fl_Button* b_black = new Fl_Button(12, 78, 180, 24, "Load IP blacklist...");
-    b_black->callback(net_blacklist_cb);
-    Fl_Button* b_phish = new Fl_Button(200, 78, 190, 24, "Load phishing list...");
-    b_phish->callback(net_phishing_cb);
-    net_gate_hint = new Fl_Box(400, 80, 540, 20,
-        "Blacklist matching: -  -  Anti-phishing checks: - (toggle in Settings)");
-    net_gate_hint->box(FL_FLAT_BOX);
-    net_gate_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    Fl_Button* b_url = gui_bind<Fl_Button>(tab, "Check URL/domain");
+    if (b_url) b_url->callback(url_check_cb);
 
-    net_conns = new Fl_Browser(12, 108, 916, 400);
-    tab->end();
+    /* Verdict box: the first Fl_Box after the 'Check URL/domain' button
+       (unlabeled in the design; located by sibling order, not by text). */
+    if (b_url && b_url->parent()) {
+        Fl_Group* p = b_url->parent();
+        for (int i = 0; i < p->children(); i++) {
+            if (p->child(i) != b_url) continue;
+            for (int j = i + 1; j < p->children(); j++) {
+                url_out = dynamic_cast<Fl_Box*>(p->child(j));
+                if (url_out) break;
+            }
+            break;
+        }
+    }
+    if (!url_out)
+        fprintf(stderr, "sentinelxp-gui: 'Network' verdict box not found - it will be inert\n");
+
+    Fl_Button* b_black = gui_bind<Fl_Button>(tab, "Load IP blacklist...");
+    if (b_black) b_black->callback(net_blacklist_cb);
+    Fl_Button* b_phish = gui_bind<Fl_Button>(tab, "Load phishing list...");
+    if (b_phish) b_phish->callback(net_phishing_cb);
+
+    net_gate_hint = find_box_by_substr(tab, "Anti-phishing");
+    if (!net_gate_hint)
+        fprintf(stderr, "sentinelxp-gui: 'Network' gate hint box not found - it will be inert\n");
+
+    net_conns = gui_first<Fl_Browser>(tab);
+    if (!net_conns)
+        fprintf(stderr, "sentinelxp-gui: 'Network' connection browser not found - it will be inert\n");
+
     net_refresh();
 }
 
@@ -408,44 +472,69 @@ static void lists_reload_cb(Fl_Widget*, void*) {
 }
 
 static void build_lists_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Box* l1 = new Fl_Box(12, 8, 440, 20, "IP blacklist (ip | country | reason):");
-    l1->box(FL_FLAT_BOX); l1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    bl_list = new Fl_Browser(12, 30, 440, 300);
+    std::vector<Fl_Browser*> browsers = gui_all<Fl_Browser>(tab);
+    bl_list = browsers.size() > 0 ? browsers[0] : 0;
+    ph_list = browsers.size() > 1 ? browsers[1] : 0;
+    if (!bl_list || !ph_list)
+        fprintf(stderr, "sentinelxp-gui: 'Lists' tab needs 2 browsers - found %d - list display will be inert\n",
+                (int)browsers.size());
 
-    bl_ip = new Fl_Input(12, 340, 140, 24);
-    bl_country = new Fl_Input(160, 340, 120, 24);
-    bl_reason = new Fl_Input(288, 340, 164, 24);
-    Fl_Button* b_bl_add = new Fl_Button(12, 372, 90, 26, "Add");
-    b_bl_add->callback(bl_add_cb);
-    Fl_Button* b_bl_rm = new Fl_Button(110, 372, 90, 26, "Remove");
-    b_bl_rm->callback(bl_remove_cb);
+    /* Plain (non-value) inputs, in design order: bl_ip, bl_country,
+       bl_reason, ph_domain, ph_target.  Fl_Value_Input is excluded so the
+       severity field cannot be picked up positionally. */
+    std::vector<Fl_Input*> inputs;
+    {
+        std::vector<Fl_Input*> all = gui_all<Fl_Input>(tab);
+        for (size_t i = 0; i < all.size(); i++)
+            if (dynamic_cast<Fl_Value_Input*>(all[i]) == 0) inputs.push_back(all[i]);
+    }
+    if (inputs.size() < 5) {
+        fprintf(stderr, "sentinelxp-gui: 'Lists' tab needs 5 text inputs - found %d - list entry fields will be inert\n",
+                (int)inputs.size());
+        inputs.resize(5, 0);
+    }
+    bl_ip = inputs[0];
+    bl_country = inputs[1];
+    bl_reason = inputs[2];
+    ph_domain = inputs[3];
+    ph_target = inputs[4];
 
-    Fl_Box* l2 = new Fl_Box(480, 8, 440, 20, "Phishing domains (domain | target | severity):");
-    l2->box(FL_FLAT_BOX); l2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    ph_list = new Fl_Browser(480, 30, 440, 300);
+    ph_sev = gui_first<Fl_Value_Input>(tab);
+    if (ph_sev) {
+        ph_sev->minimum(1);
+        ph_sev->maximum(3);
+        ph_sev->value(1);
+    } else {
+        fprintf(stderr, "sentinelxp-gui: 'Lists' severity input not found - it will be inert\n");
+    }
 
-    ph_domain = new Fl_Input(480, 340, 180, 24);
-    ph_target = new Fl_Input(668, 340, 130, 24);
-    ph_sev = new Fl_Value_Input(806, 340, 120, 24);
-    ph_sev->minimum(1);
-    ph_sev->maximum(3);
-    ph_sev->value(1);
-    Fl_Button* b_ph_add = new Fl_Button(480, 372, 90, 26, "Add");
-    b_ph_add->callback(ph_add_cb);
-    Fl_Button* b_ph_rm = new Fl_Button(578, 372, 90, 26, "Remove");
-    b_ph_rm->callback(ph_remove_cb);
+    std::vector<Fl_Button*> adds = find_buttons_by_label(tab, "Add");
+    if (adds.size() < 2) {
+        fprintf(stderr, "sentinelxp-gui: 'Lists' tab needs 2 'Add' buttons - found %d\n", (int)adds.size());
+        adds.resize(2, 0);
+    }
+    if (adds[0]) adds[0]->callback(bl_add_cb);
+    if (adds[1]) adds[1]->callback(ph_add_cb);
 
-    Fl_Button* b_save = new Fl_Button(12, 410, 120, 26, "Save lists");
-    b_save->callback(lists_save_cb);
-    Fl_Button* b_reload = new Fl_Button(140, 410, 120, 26, "Reload lists");
-    b_reload->callback(lists_reload_cb);
-    lists_status = new Fl_Box(270, 412, 660, 22, "");
-    lists_status->box(FL_FLAT_BOX);
-    lists_status->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    std::vector<Fl_Button*> rms = find_buttons_by_label(tab, "Remove");
+    if (rms.size() < 2) {
+        fprintf(stderr, "sentinelxp-gui: 'Lists' tab needs 2 'Remove' buttons - found %d\n", (int)rms.size());
+        rms.resize(2, 0);
+    }
+    if (rms[0]) rms[0]->callback(bl_remove_cb);
+    if (rms[1]) rms[1]->callback(ph_remove_cb);
 
-    tab->end();
+    Fl_Button* b_save = gui_bind<Fl_Button>(tab, "Save lists");
+    if (b_save) b_save->callback(lists_save_cb);
+    Fl_Button* b_reload = gui_bind<Fl_Button>(tab, "Reload lists");
+    if (b_reload) b_reload->callback(lists_reload_cb);
+
+    lists_status = find_box_by_substr(tab, "blacklist entries");
+    if (!lists_status)
+        fprintf(stderr, "sentinelxp-gui: 'Lists' status box not found - it will be inert\n");
+
     lists_refresh();
 }
 
@@ -516,25 +605,22 @@ static void cap_clear_cb(Fl_Widget*, void*) {
 }
 
 static void build_capture_tab(Fl_Group* tab) {
-    tab->begin();
-    cap_iface = new Fl_Input(12, 10, 200, 24);
-    Fl_Box* iface_hint = new Fl_Box(220, 12, 200, 20, "empty = all interfaces");
-    iface_hint->box(FL_FLAT_BOX);
-    iface_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    if (!tab) return;
 
-    cap_on = new Fl_Light_Button(12, 42, 180, 28, "Capturing");
-    cap_on->callback(cap_toggle_cb);
-    Fl_Button* b_clear = new Fl_Button(200, 42, 110, 28, "Clear");
-    b_clear->callback(cap_clear_cb);
-    /* the packet browser runs to the bottom of the tab, so the privilege
-       note lives beside the toggles instead of below the browser */
-    Fl_Box* root_note = new Fl_Box(330, 46, 600, 20,
-        "Capture requires root (Linux) / Administrator (Windows).");
-    root_note->box(FL_FLAT_BOX);
-    root_note->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    cap_iface = gui_first<Fl_Input>(tab);
+    if (!cap_iface)
+        fprintf(stderr, "sentinelxp-gui: 'Capture' interface input not found - it will be inert\n");
 
-    cap_pkts = new Fl_Browser(12, 78, 916, 430);
-    tab->end();
+    cap_on = gui_bind<Fl_Light_Button>(tab, "Capturing");
+    if (cap_on) cap_on->callback(cap_toggle_cb);
+
+    Fl_Button* b_clear = gui_bind<Fl_Button>(tab, "Clear");
+    if (b_clear) b_clear->callback(cap_clear_cb);
+
+    cap_pkts = gui_first<Fl_Browser>(tab);
+    if (!cap_pkts)
+        fprintf(stderr, "sentinelxp-gui: 'Capture' packet browser not found - it will be inert\n");
+
     cap_refresh();
 }
 
@@ -621,48 +707,36 @@ static void restore_all_cb(Fl_Widget*, void*) {
 }
 
 static void build_ports_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Box* l1 = new Fl_Box(12, 8, 400, 20, "Rule list (port | name | state | description):");
-    l1->box(FL_FLAT_BOX); l1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    std::vector<Fl_Browser*> browsers = gui_all<Fl_Browser>(tab);
+    port_rules = browsers.size() > 0 ? browsers[0] : 0;
+    exploit_list = browsers.size() > 1 ? browsers[1] : 0;
+    if (!port_rules || !exploit_list)
+        fprintf(stderr, "sentinelxp-gui: 'Ports' tab needs 2 browsers - found %d - rule display will be inert\n",
+                (int)browsers.size());
 
-    port_rules = new Fl_Browser(12, 30, 620, 200);
+    port_in = gui_first<Fl_Value_Input>(tab);
+    if (port_in) {
+        port_in->minimum(1);
+        port_in->maximum(65535);
+    } else {
+        fprintf(stderr, "sentinelxp-gui: 'Ports' port input not found - it will be inert\n");
+    }
 
-    Fl_Box* l2 = new Fl_Box(12, 238, 400, 20, "Exploit / patch status:");
-    l2->box(FL_FLAT_BOX); l2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    Fl_Button* b_block = gui_bind<Fl_Button>(tab, "Block port");
+    if (b_block) b_block->callback(port_block_cb);
+    Fl_Button* b_unblock = gui_bind<Fl_Button>(tab, "Unblock port");
+    if (b_unblock) b_unblock->callback(port_unblock_cb);
 
-    exploit_list = new Fl_Browser(12, 260, 620, 240);
+    Fl_Button* b_apply = gui_bind<Fl_Button>(tab, "Apply all rules...");
+    if (b_apply) b_apply->callback(apply_all_cb);
+    Fl_Button* b_restore = gui_bind<Fl_Button>(tab, "Restore all...");
+    if (b_restore) b_restore->callback(restore_all_cb);
 
-    port_in = new Fl_Value_Input(648, 30, 100, 24);
-    port_in->minimum(1);
-    port_in->maximum(65535);
-    Fl_Box* pl = new Fl_Box(756, 32, 100, 20, "Port number:");
-    pl->box(FL_FLAT_BOX); pl->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    Fl_Button* b_refresh = gui_bind<Fl_Button>(tab, "Refresh");
+    if (b_refresh) b_refresh->callback(ports_refresh);
 
-    Fl_Button* b_block = new Fl_Button(648, 62, 140, 26, "Block port");
-    b_block->callback(port_block_cb);
-    Fl_Button* b_unblock = new Fl_Button(796, 62, 140, 26, "Unblock port");
-    b_unblock->callback(port_unblock_cb);
-
-    Fl_Button* b_apply = new Fl_Button(648, 96, 140, 26, "Apply all rules...");
-    b_apply->callback(apply_all_cb);
-    Fl_Button* b_restore = new Fl_Button(796, 96, 140, 26, "Restore all...");
-    b_restore->callback(restore_all_cb);
-
-    Fl_Button* b_refresh = new Fl_Button(648, 130, 288, 26, "Refresh");
-    b_refresh->callback(ports_refresh);
-
-    Fl_Box* note = new Fl_Box(648, 166, 292, 330,
-        "Note: blocking ports below 1024 and some system\n"
-        "operations may require administrator rights.\n"
-        "The fortifier never blocks ports on its own -\n"
-        "every change is made by an explicit button press\n"
-        "here, and bulk actions ask for confirmation.");
-    note->box(FL_FLAT_BOX);
-    note->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    note->labelsize(11);
-
-    tab->end();
     ports_refresh();
 }
 
@@ -670,40 +744,30 @@ static void build_ports_tab(Fl_Group* tab) {
 /* page assembly                                                       */
 /* ------------------------------------------------------------------ */
 
+/* Tab pages are labeled Fl_Groups inside the page's Fl_Tabs; a C-style cast
+   would be UB if a non-group widget ever carried the same label. */
+static Fl_Group* find_tab(Fl_Group* g, const char* name) {
+    Fl_Widget* w = gui_find(g, name);
+    Fl_Group* t = w ? dynamic_cast<Fl_Group*>(w) : static_cast<Fl_Group*>(0);
+    if (!t)
+        fprintf(stderr, "sentinelxp-gui: Shields tab '%s' not found - its controls will be inert\n",
+                name);
+    return t;
+}
+
 static Fl_Tabs* shields_tabs = 0;
 
 void gui_build_shields(Fl_Group* g) {
-    g->begin();
+    if (!g) return;
 
-    Fl_Box* title = new Fl_Box(12, 4, 900, 22, "Shields");
-    title->box(FL_FLAT_BOX);
-    title->labelfont(FL_HELVETICA_BOLD);
-    title->labelsize(14);
-    title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    shields_tabs = gui_first<Fl_Tabs>(g);
 
-    shields_tabs = new Fl_Tabs(12, 30, 940, 532);
-    shields_tabs->begin();
-
-    Fl_Group* t1 = new Fl_Group(0, 24, 940, 508, "Real-time");
-    build_realtime_tab(t1);
-
-    Fl_Group* t2 = new Fl_Group(0, 24, 940, 508, "Clipboard");
-    build_clipboard_tab(t2);
-
-    Fl_Group* t3 = new Fl_Group(0, 24, 940, 508, "Network");
-    build_network_tab(t3);
-
-    Fl_Group* t4 = new Fl_Group(0, 24, 940, 508, "Lists");
-    build_lists_tab(t4);
-
-    Fl_Group* t5 = new Fl_Group(0, 24, 940, 508, "Capture");
-    build_capture_tab(t5);
-
-    Fl_Group* t6 = new Fl_Group(0, 24, 940, 508, "Ports");
-    build_ports_tab(t6);
-
-    shields_tabs->end();
-    g->end();
+    build_realtime_tab(find_tab(g, "Real-time"));
+    build_clipboard_tab(find_tab(g, "Clipboard"));
+    build_network_tab(find_tab(g, "Network"));
+    build_lists_tab(find_tab(g, "Lists"));
+    build_capture_tab(find_tab(g, "Capture"));
+    build_ports_tab(find_tab(g, "Ports"));
 }
 
 void gui_refresh_shields() {

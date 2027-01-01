@@ -29,6 +29,22 @@
 #include <FL/fl_ask.H>
 
 /* ------------------------------------------------------------------ */
+/* design-tree binding helpers (local)                                  */
+/* ------------------------------------------------------------------ */
+
+/* First Fl_Box under `root` whose label contains `sub`, else 0.
+   Used for the summary boxes whose design-time text is refreshed at runtime. */
+static Fl_Box* find_box_by_substr(Fl_Widget* root, const char* sub) {
+    if (!root || !sub) return 0;
+    std::vector<Fl_Box*> boxes = gui_all<Fl_Box>(root);
+    for (size_t i = 0; i < boxes.size(); i++) {
+        const char* l = boxes[i]->label();
+        if (l && strstr(l, sub)) return boxes[i];
+    }
+    return 0;
+}
+
+/* ------------------------------------------------------------------ */
 /* tab 1: cache cleaner                                                */
 /* ------------------------------------------------------------------ */
 
@@ -145,58 +161,43 @@ static void cache_clean_cb(Fl_Widget*, void*) {
 }
 
 static void build_cache_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Box* l = new Fl_Box(12, 8, 500, 20, "Sources (nothing is deleted until you press Clean):");
-    l->box(FL_FLAT_BOX); l->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    ck_ie    = gui_bind<Fl_Check_Button>(tab, "Internet Explorer cache");
+    ck_utemp = gui_bind<Fl_Check_Button>(tab, "User temp files");
+    ck_wtemp = gui_bind<Fl_Check_Button>(tab, "Windows temp files");
+    ck_thumb = gui_bind<Fl_Check_Button>(tab, "Thumbnail cache");
 
-    ck_ie    = new Fl_Check_Button(12, 32, 240, 22, "Internet Explorer cache");
-    ck_utemp = new Fl_Check_Button(260, 32, 240, 22, "User temp files");
-    ck_wtemp = new Fl_Check_Button(12, 56, 240, 22, "Windows temp files");
-    ck_thumb = new Fl_Check_Button(260, 56, 240, 22, "Thumbnail cache");
+    cache_age = gui_first<Fl_Value_Input>(tab);
+    if (cache_age) {
+        cache_age->minimum(0);
+        cache_age->maximum(3650);
+        cache_age->value(1);
+    } else {
+        fprintf(stderr, "sentinelxp-gui: Cache min-age input not found - it will be inert\n");
+    }
 
-    Fl_Box* l2 = new Fl_Box(12, 84, 240, 20, "Only delete files older than (days):");
-    l2->box(FL_FLAT_BOX); l2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    cache_age = new Fl_Value_Input(260, 82, 70, 22);
-    cache_age->minimum(0);
-    cache_age->maximum(3650);
-    cache_age->value(1);
+    std::vector<Fl_Browser*> browsers = gui_all<Fl_Browser>(tab);
+    if (browsers.size() > 0)      cache_extra_browser = browsers[0];
+    else fprintf(stderr, "sentinelxp-gui: Cache extra-directories browser not found - it will be inert\n");
+    if (browsers.size() > 1)      cache_prev = browsers[1];
+    else fprintf(stderr, "sentinelxp-gui: Cache preview browser not found - it will be inert\n");
 
-    Fl_Box* l3 = new Fl_Box(12, 112, 400, 20, "Extra directories:");
-    l3->box(FL_FLAT_BOX); l3->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    cache_extra_browser = new Fl_Browser(12, 134, 480, 90);
-    Fl_Button* b_add = new Fl_Button(500, 134, 110, 24, "Add...");
-    b_add->callback(cache_add_dir_cb);
-    Fl_Button* b_rm = new Fl_Button(500, 162, 110, 24, "Remove");
-    b_rm->callback(cache_rm_dir_cb);
+    Fl_Button* b_add = gui_bind<Fl_Button>(tab, "Add...");
+    if (b_add) b_add->callback(cache_add_dir_cb);
+    Fl_Button* b_rm = gui_bind<Fl_Button>(tab, "Remove");
+    if (b_rm) b_rm->callback(cache_rm_dir_cb);
 
-    Fl_Button* b_analyze = new Fl_Button(12, 234, 150, 28, "Analyze (preview)");
-    b_analyze->callback(cache_analyze_cb);
-    Fl_Button* b_clean = new Fl_Button(170, 234, 150, 28, "Clean...");
-    b_clean->callback(cache_clean_cb);
+    Fl_Button* b_analyze = gui_bind<Fl_Button>(tab, "Analyze (preview)");
+    if (b_analyze) b_analyze->callback(cache_analyze_cb);
+    Fl_Button* b_clean = gui_bind<Fl_Button>(tab, "Clean...");
+    if (b_clean) b_clean->callback(cache_clean_cb);
 
-    cache_sum = new Fl_Box(12, 270, 600, 20, "Run Analyze to preview.");
-    cache_sum->box(FL_FLAT_BOX);
-    cache_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    cache_sum = find_box_by_substr(tab, "Run Analyze to preview");
+    if (!cache_sum)
+        fprintf(stderr, "sentinelxp-gui: Cache summary box not found - it will be inert\n");
 
-    cache_prev = new Fl_Browser(12, 294, 600, 210);
-
-    Fl_Box* note = new Fl_Box(624, 32, 316, 470,
-        "The cache cleaner never touches documents,\n"
-        "program files or the registry.\n"
-        "\n"
-        "Analyze only lists what WOULD be deleted.\n"
-        "Clean asks for confirmation and then removes\n"
-        "the files for real.\n"
-        "\n"
-        "Extra directories are validated by the engine;\n"
-        "sensitive system paths are rejected.");
-    note->box(FL_FLAT_BOX);
-    note->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    note->labelsize(11);
-
-    tab->end();
-    cache_extra_refresh();
+    if (cache_extra_browser) cache_extra_refresh();
 }
 
 /* ------------------------------------------------------------------ */
@@ -260,48 +261,55 @@ static void pup_scan_cb(Fl_Widget*, void*) {
 }
 
 static void build_pup_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Button* b_scan = new Fl_Button(12, 10, 160, 28, "Scan for PUPs");
-    b_scan->callback(pup_scan_cb);
+    Fl_Button* b_scan = gui_bind<Fl_Button>(tab, "Scan for PUPs");
+    if (b_scan) b_scan->callback(pup_scan_cb);
 
-    Fl_Box* thr_lab = new Fl_Box(184, 14, 120, 20, "Min confidence:");
-    thr_lab->box(FL_FLAT_BOX);
-    thr_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    pup_thr = gui_first<Fl_Value_Input>(tab);
+    if (pup_thr) {
+        pup_thr->minimum(0);
+        pup_thr->maximum(100);
+        pup_thr->value(g_eng->pup_scanner().threshold());
+    } else {
+        fprintf(stderr, "sentinelxp-gui: PUP confidence input not found - it will be inert\n");
+    }
 
-    pup_thr = new Fl_Value_Input(306, 12, 60, 24);
-    pup_thr->minimum(0);
-    pup_thr->maximum(100);
-    pup_thr->value(g_eng->pup_scanner().threshold());
-
-    pup_sum = new Fl_Box(380, 14, 548, 20,
-        "Scans install locations, autostart entries and the registry for adware/toolbars/PUPs.");
-    pup_sum->box(FL_FLAT_BOX);
-    pup_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    pup_sum = find_box_by_substr(tab, "Scans install locations");
+    if (!pup_sum)
+        fprintf(stderr, "sentinelxp-gui: PUP summary box not found - it will be inert\n");
 
     /* scan scope (persisted in the settings file) */
-    Fl_Box* scope_lab = new Fl_Box(12, 42, 70, 20, "Scope:");
-    scope_lab->box(FL_FLAT_BOX);
-    scope_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
     AppState& st = g_eng->state();
-    pup_c_startup = new Fl_Check_Button(86, 40, 140, 22, "Startup entries");
-    pup_c_installed = new Fl_Check_Button(230, 40, 160, 22, "Installed programs");
-    pup_c_browser = new Fl_Check_Button(394, 40, 150, 22, "Browser settings");
-    pup_c_sched = new Fl_Check_Button(548, 40, 150, 22, "Scheduled tasks");
-    pup_c_files = new Fl_Check_Button(702, 40, 130, 22, "File names");
-    pup_c_startup->callback(pup_scope_cb,   &st.pup_scan_startup);
-    pup_c_installed->callback(pup_scope_cb, &st.pup_scan_installed);
-    pup_c_browser->callback(pup_scope_cb,   &st.pup_scan_browser);
-    pup_c_sched->callback(pup_scope_cb,     &st.pup_scan_scheduled);
-    pup_c_files->callback(pup_scope_cb,     &st.pup_scan_files);
-    pup_c_startup->value(st.pup_scan_startup ? 1 : 0);
-    pup_c_installed->value(st.pup_scan_installed ? 1 : 0);
-    pup_c_browser->value(st.pup_scan_browser ? 1 : 0);
-    pup_c_sched->value(st.pup_scan_scheduled ? 1 : 0);
-    pup_c_files->value(st.pup_scan_files ? 1 : 0);
+    pup_c_startup   = gui_bind<Fl_Check_Button>(tab, "Startup entries");
+    pup_c_installed = gui_bind<Fl_Check_Button>(tab, "Installed programs");
+    pup_c_browser   = gui_bind<Fl_Check_Button>(tab, "Browser settings");
+    pup_c_sched     = gui_bind<Fl_Check_Button>(tab, "Scheduled tasks");
+    pup_c_files     = gui_bind<Fl_Check_Button>(tab, "File names");
+    if (pup_c_startup) {
+        pup_c_startup->callback(pup_scope_cb, &st.pup_scan_startup);
+        pup_c_startup->value(st.pup_scan_startup ? 1 : 0);
+    }
+    if (pup_c_installed) {
+        pup_c_installed->callback(pup_scope_cb, &st.pup_scan_installed);
+        pup_c_installed->value(st.pup_scan_installed ? 1 : 0);
+    }
+    if (pup_c_browser) {
+        pup_c_browser->callback(pup_scope_cb, &st.pup_scan_browser);
+        pup_c_browser->value(st.pup_scan_browser ? 1 : 0);
+    }
+    if (pup_c_sched) {
+        pup_c_sched->callback(pup_scope_cb, &st.pup_scan_scheduled);
+        pup_c_sched->value(st.pup_scan_scheduled ? 1 : 0);
+    }
+    if (pup_c_files) {
+        pup_c_files->callback(pup_scope_cb, &st.pup_scan_files);
+        pup_c_files->value(st.pup_scan_files ? 1 : 0);
+    }
 
-    pup_browser = new Fl_Browser(12, 70, 916, 434);
-    tab->end();
+    pup_browser = gui_first<Fl_Browser>(tab);
+    if (!pup_browser)
+        fprintf(stderr, "sentinelxp-gui: PUP result browser not found - it will be inert\n");
 }
 
 /* ------------------------------------------------------------------ */
@@ -382,29 +390,34 @@ static void int_custom_cb(Fl_Widget*, void*) {
 }
 
 static void build_integrity_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Button* b_run = new Fl_Button(12, 10, 200, 28, "Run integrity check");
-    b_run->callback(integrity_run_cb);
-    Fl_Button* b_stop = new Fl_Button(220, 10, 110, 28, "Stop");
-    b_stop->callback(integrity_stop_cb);
+    Fl_Button* b_run = gui_bind<Fl_Button>(tab, "Run integrity check");
+    if (b_run) b_run->callback(integrity_run_cb);
+    Fl_Button* b_stop = gui_bind<Fl_Button>(tab, "Stop");
+    if (b_stop) b_stop->callback(integrity_stop_cb);
 
-    int_sum = new Fl_Box(342, 14, 586, 20, "Verifies critical system files against expected sizes/hashes.");
-    int_sum->box(FL_FLAT_BOX);
-    int_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    int_sum = find_box_by_substr(tab, "Verifies critical system files");
+    if (!int_sum)
+        fprintf(stderr, "sentinelxp-gui: Integrity summary box not found - it will be inert\n");
 
-    Fl_Box* cl_lab = new Fl_Box(12, 46, 80, 20, "Checklist:");
-    cl_lab->box(FL_FLAT_BOX);
-    cl_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    int_custom = new Fl_Input(94, 44, 560, 24);
-    int_custom->callback(int_custom_cb);
-    Fl_Button* b_load = new Fl_Button(662, 44, 110, 24, "Load...");
-    b_load->callback(integrity_load_cb);
-    Fl_Button* b_save = new Fl_Button(780, 44, 110, 24, "Save...");
-    b_save->callback(integrity_save_cb);
+    /* The Integrity tab has no Fl_Value_Input, so the first plain Fl_Input
+       found depth-first is the checklist path box. */
+    int_custom = gui_first<Fl_Input>(tab);
+    if (int_custom) {
+        int_custom->callback(int_custom_cb);
+    } else {
+        fprintf(stderr, "sentinelxp-gui: Integrity checklist input not found - it will be inert\n");
+    }
 
-    int_browser = new Fl_Browser(12, 76, 916, 428);
-    tab->end();
+    Fl_Button* b_load = gui_bind<Fl_Button>(tab, "Load...");
+    if (b_load) b_load->callback(integrity_load_cb);
+    Fl_Button* b_save = gui_bind<Fl_Button>(tab, "Save...");
+    if (b_save) b_save->callback(integrity_save_cb);
+
+    int_browser = gui_first<Fl_Browser>(tab);
+    if (!int_browser)
+        fprintf(stderr, "sentinelxp-gui: Integrity browser not found - it will be inert\n");
 }
 
 /* ------------------------------------------------------------------ */
@@ -488,42 +501,39 @@ void gui_drain_watchdog() {
 }
 
 static void build_watchdog_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Box* l = new Fl_Box(12, 8, 400, 20, "Extra directories to watch:");
-    l->box(FL_FLAT_BOX); l->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    wd_dirs = new Fl_Browser(12, 30, 440, 90);
-    Fl_Button* b_add = new Fl_Button(460, 30, 110, 24, "Add...");
-    b_add->callback(wd_add_cb);
-    Fl_Button* b_rm = new Fl_Button(460, 58, 110, 24, "Remove");
-    b_rm->callback(wd_rm_cb);
+    std::vector<Fl_Browser*> browsers = gui_all<Fl_Browser>(tab);
+    if (browsers.size() > 0)   wd_dirs = browsers[0];
+    else fprintf(stderr, "sentinelxp-gui: Watchdog directories browser not found - it will be inert\n");
+    if (browsers.size() > 1)   wd_events = browsers[1];
+    else fprintf(stderr, "sentinelxp-gui: Watchdog events browser not found - it will be inert\n");
 
-    wd_procs = new Fl_Check_Button(12, 128, 300, 22, "Watch process starts (suspicious images)");
-    wd_procs->value(1);
+    Fl_Button* b_add = gui_bind<Fl_Button>(tab, "Add...");
+    if (b_add) b_add->callback(wd_add_cb);
+    Fl_Button* b_rm = gui_bind<Fl_Button>(tab, "Remove");
+    if (b_rm) b_rm->callback(wd_rm_cb);
 
-    Fl_Box* l2 = new Fl_Box(320, 130, 180, 20, "Poll interval (ms):");
-    l2->box(FL_FLAT_BOX); l2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    wd_interval = new Fl_Value_Input(500, 128, 80, 22);
-    wd_interval->minimum(250);
-    wd_interval->maximum(60000);
-    wd_interval->value(2000);
+    wd_procs = gui_bind<Fl_Check_Button>(tab, "Watch process starts (suspicious images)");
+    if (wd_procs) wd_procs->value(1);
 
-    wd_status = new Fl_Box(600, 128, 120, 22, "STOPPED");
-    wd_status->box(FL_FLAT_BOX);
-    wd_status->color(FL_RED);
-    wd_status->align(FL_ALIGN_CENTER | FL_ALIGN_INSIDE);
+    wd_interval = gui_first<Fl_Value_Input>(tab);
+    if (wd_interval) {
+        wd_interval->minimum(250);
+        wd_interval->maximum(60000);
+        wd_interval->value(2000);
+    } else {
+        fprintf(stderr, "sentinelxp-gui: Watchdog poll-interval input not found - it will be inert\n");
+    }
 
-    Fl_Button* b_start = new Fl_Button(730, 126, 100, 26, "Start");
-    b_start->callback(wd_start_cb);
-    Fl_Button* b_stop = new Fl_Button(838, 126, 90, 26, "Stop");
-    b_stop->callback(wd_stop_cb);
+    wd_status = gui_bind<Fl_Box>(tab, "STOPPED");
 
-    Fl_Box* l3 = new Fl_Box(12, 158, 500, 20, "Events (new/modified/deleted files in system dirs, suspicious processes):");
-    l3->box(FL_FLAT_BOX); l3->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    wd_events = new Fl_Browser(12, 180, 916, 322);
+    Fl_Button* b_start = gui_bind<Fl_Button>(tab, "Start");
+    if (b_start) b_start->callback(wd_start_cb);
+    Fl_Button* b_stop = gui_bind<Fl_Button>(tab, "Stop");
+    if (b_stop) b_stop->callback(wd_stop_cb);
 
-    tab->end();
-    wd_dirs_refresh();
+    if (wd_dirs) wd_dirs_refresh();
 }
 
 /* ------------------------------------------------------------------ */
@@ -671,76 +681,64 @@ static void act_history_cb(Fl_Widget*, void*) { act_run(2, "Windows history (run
 static void act_all_cb(Fl_Widget*, void*)     { act_run(3, "ALL activity traces (recent docs, prefetch, history)"); }
 
 static void build_cleaners_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
     /* --- temp --- */
-    Fl_Box* l1 = new Fl_Box(12, 6, 460, 20, "Temp files");
-    l1->box(FL_FLAT_BOX);
-    l1->labelfont(FL_HELVETICA_BOLD);
-    l1->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    temp_age = gui_first<Fl_Value_Input>(tab);
+    if (temp_age) {
+        temp_age->minimum(0);
+        temp_age->maximum(30LL * 24 * 3600);
+        temp_age->value(3600);
+    } else {
+        fprintf(stderr, "sentinelxp-gui: Cleaners minimum-age input not found - it will be inert\n");
+    }
 
-    Fl_Box* l1a = new Fl_Box(12, 30, 220, 20, "Minimum age (seconds):");
-    l1a->box(FL_FLAT_BOX); l1a->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    temp_age = new Fl_Value_Input(236, 28, 90, 22);
-    temp_age->minimum(0);
-    temp_age->maximum(30LL * 24 * 3600);
-    temp_age->value(3600);
+    Fl_Button* b_prev = gui_bind<Fl_Button>(tab, "Preview");
+    if (b_prev) b_prev->callback(temp_preview_cb);
+    Fl_Button* b_clean = gui_bind<Fl_Button>(tab, "Clean...");
+    if (b_clean) b_clean->callback(temp_clean_cb);
 
-    Fl_Button* b_prev = new Fl_Button(336, 28, 100, 24, "Preview");
-    b_prev->callback(temp_preview_cb);
-    Fl_Button* b_clean = new Fl_Button(444, 28, 100, 24, "Clean...");
-    b_clean->callback(temp_clean_cb);
+    temp_sum = find_box_by_substr(tab, "Preview lists temp files");
+    if (!temp_sum)
+        fprintf(stderr, "sentinelxp-gui: Cleaners temp summary box not found - it will be inert\n");
 
-    temp_sum = new Fl_Box(12, 56, 530, 18, "Preview lists temp files; Clean deletes them for real.");
-    temp_sum->box(FL_FLAT_BOX);
-    temp_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    temp_sum->labelsize(11);
-
-    temp_browser = new Fl_Browser(12, 78, 532, 150);
+    temp_browser = gui_first<Fl_Browser>(tab);
+    if (!temp_browser)
+        fprintf(stderr, "sentinelxp-gui: Cleaners temp browser not found - it will be inert\n");
 
     /* --- metadata --- */
-    Fl_Box* l2 = new Fl_Box(12, 236, 460, 20, "Metadata wiper (EXIF / timestamps)") ;
-    l2->box(FL_FLAT_BOX);
-    l2->labelfont(FL_HELVETICA_BOLD);
-    l2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    /* temp_age is an Fl_Value_Input (an Fl_Input subclass) and comes first in
+       child order, so skip the derived ones to find the plain path input. */
+    std::vector<Fl_Input*> inputs = gui_all<Fl_Input>(tab);
+    for (size_t i = 0; i < inputs.size(); i++) {
+        if (dynamic_cast<Fl_Value_Input*>(inputs[i]) == 0) { meta_path = inputs[i]; break; }
+    }
+    if (!meta_path)
+        fprintf(stderr, "sentinelxp-gui: Cleaners metadata path input not found - it will be inert\n");
 
-    meta_path = new Fl_Input(12, 260, 400, 24);
-    Fl_Button* b_mb = new Fl_Button(420, 260, 90, 24, "Browse...");
-    b_mb->callback(meta_browse_cb);
+    Fl_Button* b_mb = gui_bind<Fl_Button>(tab, "Browse...");
+    if (b_mb) b_mb->callback(meta_browse_cb);
 
-    meta_dry = new Fl_Light_Button(12, 290, 200, 26, "Dry-run (report only)");
-    meta_dry->value(1);   /* SAFE default */
+    meta_dry = gui_bind<Fl_Light_Button>(tab, "Dry-run (report only)");
+    if (meta_dry) meta_dry->value(1);   /* SAFE default */
 
-    Fl_Button* b_wipe = new Fl_Button(220, 290, 160, 26, "Wipe metadata...");
-    b_wipe->callback(meta_wipe_cb);
+    Fl_Button* b_wipe = gui_bind<Fl_Button>(tab, "Wipe metadata...");
+    if (b_wipe) b_wipe->callback(meta_wipe_cb);
 
     /* --- activity --- */
-    Fl_Box* l3 = new Fl_Box(12, 324, 460, 20, "Activity traces");
-    l3->box(FL_FLAT_BOX);
-    l3->labelfont(FL_HELVETICA_BOLD);
-    l3->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-
-    Fl_Button* b_recent = new Fl_Button(12, 348, 170, 26, "Recent documents...");
-    b_recent->callback(act_recent_cb);
-    Fl_Button* b_prefetch = new Fl_Button(190, 348, 150, 26, "Prefetch...");
-    b_prefetch->callback(act_prefetch_cb);
-    Fl_Button* b_hist = new Fl_Button(348, 348, 196, 26, "Windows history...");
-    b_hist->callback(act_history_cb);
-    Fl_Button* b_all = new Fl_Button(12, 380, 170, 26, "Clear EVERYTHING...");
-    b_all->callback(act_all_cb);
+    Fl_Button* b_recent = gui_bind<Fl_Button>(tab, "Recent documents...");
+    if (b_recent) b_recent->callback(act_recent_cb);
+    Fl_Button* b_prefetch = gui_bind<Fl_Button>(tab, "Prefetch...");
+    if (b_prefetch) b_prefetch->callback(act_prefetch_cb);
+    Fl_Button* b_hist = gui_bind<Fl_Button>(tab, "Windows history...");
+    if (b_hist) b_hist->callback(act_history_cb);
+    Fl_Button* b_all = gui_bind<Fl_Button>(tab, "Clear EVERYTHING...");
+    if (b_all) b_all->callback(act_all_cb);
 
     /* --- report --- */
-    Fl_Box* l4 = new Fl_Box(556, 6, 380, 20, "Last report");
-    l4->box(FL_FLAT_BOX);
-    l4->labelfont(FL_HELVETICA_BOLD);
-    l4->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-
-    clean_report = new Fl_Box(556, 30, 372, 470, "No action taken yet.");
-    clean_report->box(FL_UP_BOX);
-    clean_report->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    clean_report->labelsize(11);
-
-    tab->end();
+    clean_report = find_box_by_substr(tab, "No action taken yet");
+    if (!clean_report)
+        fprintf(stderr, "sentinelxp-gui: Cleaners report box not found - it will be inert\n");
 }
 
 /* ------------------------------------------------------------------ */
@@ -778,15 +776,18 @@ static void rootkit_scan_cb(Fl_Widget*, void*) {
 }
 
 static void build_rootkit_tab(Fl_Group* tab) {
-    tab->begin();
-    Fl_Button* b_scan = new Fl_Button(12, 10, 180, 28, "Scan for rootkits");
-    b_scan->callback(rootkit_scan_cb);
-    rk_sum = new Fl_Box(204, 14, 736, 20,
-        "Heuristic checks for hidden processes, API hooking and masked drivers.");
-    rk_sum->box(FL_FLAT_BOX);
-    rk_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    rk_browser = new Fl_Browser(12, 46, 916, 458);
-    tab->end();
+    if (!tab) return;
+
+    Fl_Button* b_scan = gui_bind<Fl_Button>(tab, "Scan for rootkits");
+    if (b_scan) b_scan->callback(rootkit_scan_cb);
+
+    rk_sum = find_box_by_substr(tab, "Heuristic checks for hidden processes");
+    if (!rk_sum)
+        fprintf(stderr, "sentinelxp-gui: Rootkit summary box not found - it will be inert\n");
+
+    rk_browser = gui_first<Fl_Browser>(tab);
+    if (!rk_browser)
+        fprintf(stderr, "sentinelxp-gui: Rootkit browser not found - it will be inert\n");
 }
 
 /* ------------------------------------------------------------------ */
@@ -835,50 +836,49 @@ static void tel_export_cb(Fl_Widget*, void*) {
 }
 
 static void build_telemetry_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Button* b_refresh = new Fl_Button(12, 10, 110, 26, "Refresh");
-    b_refresh->callback(tel_refresh);
-    Fl_Button* b_export = new Fl_Button(130, 10, 130, 26, "Export...");
-    b_export->callback(tel_export_cb);
-    Fl_Button* b_clear = new Fl_Button(268, 10, 130, 26, "Clear...");
-    b_clear->callback(tel_clear_cb);
+    Fl_Button* b_refresh = gui_bind<Fl_Button>(tab, "Refresh");
+    if (b_refresh) b_refresh->callback(tel_refresh);
+    Fl_Button* b_export = gui_bind<Fl_Button>(tab, "Export...");
+    if (b_export) b_export->callback(tel_export_cb);
+    Fl_Button* b_clear = gui_bind<Fl_Button>(tab, "Clear...");
+    if (b_clear) b_clear->callback(tel_clear_cb);
 
-    tel_sum = new Fl_Box(410, 12, 530, 20, "");
-    tel_sum->box(FL_FLAT_BOX);
-    tel_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    tel_sum = find_box_by_substr(tab, "Events recorded");
+    if (!tel_sum)
+        fprintf(stderr, "sentinelxp-gui: Telemetry summary box not found - it will be inert\n");
 
-    Fl_Box* ring_lab = new Fl_Box(12, 44, 140, 20, "In-memory events:");
-    ring_lab->box(FL_FLAT_BOX);
-    ring_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    tel_ring = new Fl_Value_Input(154, 42, 70, 22);
-    tel_ring->minimum(50);
-    tel_ring->maximum(100000);
-    tel_ring->value(g_eng->telemetry().max_events());
-    tel_ring->callback(tel_ring_cb);
+    std::vector<Fl_Value_Input*> inputs = gui_all<Fl_Value_Input>(tab);
+    if (inputs.size() > 0)   tel_ring = inputs[0];
+    else fprintf(stderr, "sentinelxp-gui: Telemetry ring-size input not found - it will be inert\n");
+    if (inputs.size() > 1)   tel_rotate = inputs[1];
+    else fprintf(stderr, "sentinelxp-gui: Telemetry rotate input not found - it will be inert\n");
 
-    Fl_Box* rot_lab = new Fl_Box(236, 44, 200, 20, "Rotate log after (lines):");
-    rot_lab->box(FL_FLAT_BOX);
-    rot_lab->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    tel_rotate = new Fl_Value_Input(438, 42, 80, 22);
-    tel_rotate->minimum(100);
-    tel_rotate->maximum(1000000);
-    tel_rotate->value(g_eng->telemetry().max_file_events());
-    tel_rotate->callback(tel_rotate_cb);
+    if (tel_ring) {
+        tel_ring->minimum(50);
+        tel_ring->maximum(100000);
+        tel_ring->value(g_eng->telemetry().max_events());
+        tel_ring->callback(tel_ring_cb);
+    }
+    if (tel_rotate) {
+        tel_rotate->minimum(100);
+        tel_rotate->maximum(1000000);
+        tel_rotate->value(g_eng->telemetry().max_file_events());
+        tel_rotate->callback(tel_rotate_cb);
+    }
 
-    Fl_Box* tel_hint = new Fl_Box(530, 44, 410, 20,
-        "Applied immediately. Telemetry stays on this machine.");
-    tel_hint->box(FL_FLAT_BOX);
-    tel_hint->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-
+    /* The buffer is data, not widgetry: the design provides the display,
+       the code still owns the buffer attached to it. */
     tel_buf = new Fl_Text_Buffer();
-    Fl_Text_Display* d = new Fl_Text_Display(12, 72, 916, 430);
-    d->buffer(tel_buf);
-    d->textfont(FL_COURIER);
-    d->textsize(11);
+    Fl_Text_Display* d = gui_first<Fl_Text_Display>(tab);
+    if (d) {
+        d->buffer(tel_buf);
+    } else {
+        fprintf(stderr, "sentinelxp-gui: Telemetry log display not found - it will be inert\n");
+    }
 
-    tab->end();
-    tel_refresh();
+    if (tel_buf && tel_sum) tel_refresh();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1004,101 +1004,93 @@ static void hard_apply_real_cb(Fl_Widget*, void*) {
 }
 
 static void build_hardening_tab(Fl_Group* tab) {
-    tab->begin();
+    if (!tab) return;
 
-    Fl_Box* l = new Fl_Box(12, 6, 700, 20,
-        "Answer the questions below; \"unchecked\" means \"I do NOT use this\" - "
-        "those services/ports get disabled when you apply.");
-    l->box(FL_FLAT_BOX); l->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE); l->labelsize(11);
+    hard_scroll = gui_first<Fl_Scroll>(tab);
+    if (!hard_scroll)
+        fprintf(stderr, "sentinelxp-gui: Hardening survey scroll not found - its controls will be inert\n");
 
-    hard_scroll = new Fl_Scroll(12, 30, 470, 380);
-    hard_scroll->type(Fl_Scroll::VERTICAL);
-    hard_scroll->begin();
+    /* The survey check buttons carry the question text as their design label,
+       but that text may be line-wrapped by the design tool, so bind them by
+       child order inside the scroll (the design lists them in question order). */
     const std::vector<SurveyQuestion>& qs = HardeningSurvey::questions();
     hard_checks.resize(qs.size());
-    int y = 4;
-    for (size_t i = 0; i < qs.size(); i++) {
+    std::vector<Fl_Check_Button*> checks = gui_all<Fl_Check_Button>(tab);
+    for (size_t i = 0; i < qs.size() && i < checks.size(); i++) {
+        hard_checks[i] = checks[i];
         int* idx = new int((int)i);
-        hard_checks[i] = new Fl_Check_Button(4, y, 450, 40, gui_dup(qs[i].question));
         hard_checks[i]->user_data(idx);
         hard_checks[i]->callback(hard_toggle_cb);
-        y += 42;
     }
-    hard_scroll->end();
 
-    Fl_Button* b_save = new Fl_Button(12, 418, 150, 26, "Save answers");
-    b_save->callback(hard_save_cb);
-    Fl_Button* b_report = new Fl_Button(170, 418, 150, 26, "Build report");
-    b_report->callback(hard_report_cb);
-    Fl_Button* b_dry = new Fl_Button(328, 418, 154, 26, "Dry-run apply");
-    b_dry->callback(hard_apply_dry_cb);
+    Fl_Button* b_save = gui_bind<Fl_Button>(tab, "Save answers");
+    if (b_save) b_save->callback(hard_save_cb);
+    Fl_Button* b_report = gui_bind<Fl_Button>(tab, "Build report");
+    if (b_report) b_report->callback(hard_report_cb);
+    Fl_Button* b_dry = gui_bind<Fl_Button>(tab, "Dry-run apply");
+    if (b_dry) b_dry->callback(hard_apply_dry_cb);
 
-    hard_sum = new Fl_Box(494, 34, 434, 20, "");
-    hard_sum->box(FL_FLAT_BOX);
-    hard_sum->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    /* hard_sum and hard_apply_out carry no design-time label; in child order
+       the first label-less box is the report summary, the second the apply
+       output. */
+    std::vector<Fl_Box*> boxes = gui_all<Fl_Box>(tab);
+    for (size_t i = 0; i < boxes.size(); i++) {
+        const char* l = boxes[i]->label();
+        if (l && l[0] != '\0') continue;
+        if (!hard_sum)          hard_sum = boxes[i];
+        else if (!hard_apply_out) { hard_apply_out = boxes[i]; break; }
+    }
+    if (!hard_sum)
+        fprintf(stderr, "sentinelxp-gui: Hardening summary box not found - it will be inert\n");
+    if (!hard_apply_out)
+        fprintf(stderr, "sentinelxp-gui: Hardening apply-output box not found - it will be inert\n");
 
-    Fl_Box* l2 = new Fl_Box(494, 58, 434, 18, "Services:");
-    l2->box(FL_FLAT_BOX); l2->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    hard_services = new Fl_Browser(494, 78, 434, 130);
+    std::vector<Fl_Browser*> browsers = gui_all<Fl_Browser>(tab);
+    if (browsers.size() > 0)   hard_services = browsers[0];
+    else fprintf(stderr, "sentinelxp-gui: Hardening services browser not found - it will be inert\n");
+    if (browsers.size() > 1)   hard_ports = browsers[1];
+    else fprintf(stderr, "sentinelxp-gui: Hardening ports browser not found - it will be inert\n");
 
-    Fl_Box* l3 = new Fl_Box(494, 212, 434, 18, "Ports to block:");
-    l3->box(FL_FLAT_BOX); l3->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    hard_ports = new Fl_Browser(494, 232, 434, 80);
+    Fl_Button* b_real = gui_bind<Fl_Button>(tab, "Apply for real...");
+    if (b_real) b_real->callback(hard_apply_real_cb);
 
-    Fl_Button* b_real = new Fl_Button(494, 318, 200, 28, "Apply for real...");
-    b_real->callback(hard_apply_real_cb);
-
-    hard_apply_out = new Fl_Box(494, 352, 434, 58, "");
-    hard_apply_out->box(FL_UP_BOX);
-    hard_apply_out->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE | FL_ALIGN_TOP);
-    hard_apply_out->labelsize(11);
-
-    tab->end();
-    hard_load_answers();
+    /* hard_load_answers() dereferences every hard_checks[i]; only run it when
+       the full set was found. */
+    if (checks.size() >= qs.size())
+        hard_load_answers();
+    else
+        fprintf(stderr, "sentinelxp-gui: Hardening survey incomplete (%d of %d questions found) - saved answers not loaded\n",
+                (int)checks.size(), (int)qs.size());
 }
 
 /* ------------------------------------------------------------------ */
 /* page assembly                                                       */
 /* ------------------------------------------------------------------ */
 
+/* Tab pages are labeled Fl_Groups inside the page's Fl_Tabs; a C-style cast
+   would be UB if a non-group widget ever carried the same label. */
+static Fl_Group* find_tab(Fl_Group* g, const char* name) {
+    Fl_Widget* w = gui_find(g, name);
+    Fl_Group* t = w ? dynamic_cast<Fl_Group*>(w) : static_cast<Fl_Group*>(0);
+    if (!t)
+        fprintf(stderr, "sentinelxp-gui: Tools tab '%s' not found - its controls will be inert\n",
+                name);
+    return t;
+}
+
 static Fl_Tabs* tools_tabs = 0;
 
 void gui_build_tools(Fl_Group* g) {
-    g->begin();
+    if (!g) return;
 
-    Fl_Box* title = new Fl_Box(12, 4, 900, 22, "Tools");
-    title->box(FL_FLAT_BOX);
-    title->labelfont(FL_HELVETICA_BOLD);
-    title->labelsize(14);
-    title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    tools_tabs = gui_first<Fl_Tabs>(g);
 
-    tools_tabs = new Fl_Tabs(12, 30, 940, 532);
-    tools_tabs->begin();
-
-    Fl_Group* t_cache = new Fl_Group(0, 24, 940, 508, "Cache");
-    build_cache_tab(t_cache);
-
-    Fl_Group* t_pup = new Fl_Group(0, 24, 940, 508, "PUP");
-    build_pup_tab(t_pup);
-
-    Fl_Group* t_int = new Fl_Group(0, 24, 940, 508, "Integrity");
-    build_integrity_tab(t_int);
-
-    Fl_Group* t_wd = new Fl_Group(0, 24, 940, 508, "Watchdog");
-    build_watchdog_tab(t_wd);
-
-    Fl_Group* t_cl = new Fl_Group(0, 24, 940, 508, "Cleaners");
-    build_cleaners_tab(t_cl);
-
-    Fl_Group* t_rk = new Fl_Group(0, 24, 940, 508, "Rootkit");
-    build_rootkit_tab(t_rk);
-
-    Fl_Group* t_tel = new Fl_Group(0, 24, 940, 508, "Telemetry");
-    build_telemetry_tab(t_tel);
-
-    Fl_Group* t_hard = new Fl_Group(0, 24, 940, 508, "Hardening");
-    build_hardening_tab(t_hard);
-
-    tools_tabs->end();
-    g->end();
+    build_cache_tab(find_tab(g, "Cache"));
+    build_pup_tab(find_tab(g, "PUP"));
+    build_integrity_tab(find_tab(g, "Integrity"));
+    build_watchdog_tab(find_tab(g, "Watchdog"));
+    build_cleaners_tab(find_tab(g, "Cleaners"));
+    build_rootkit_tab(find_tab(g, "Rootkit"));
+    build_telemetry_tab(find_tab(g, "Telemetry"));
+    build_hardening_tab(find_tab(g, "Hardening"));
 }

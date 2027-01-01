@@ -7,11 +7,11 @@
  */
 
 #define SENTINEL_VERSION_MAJOR 0
-#define SENTINEL_VERSION_MINOR 2
+#define SENTINEL_VERSION_MINOR 3
 #define SENTINEL_VERSION_PATCH 0
 
-#define SENTINEL_VERSION_STRING "0.2.0"
-#define SENTINEL_CODENAME       "Core Separation"
+#define SENTINEL_VERSION_STRING "0.3.0"
+#define SENTINEL_CODENAME       "Detection"
 #define SENTINEL_BUILD_DATE     __DATE__
 
 #define SENTINEL_LICENSE_STRING "Apache License 2.0"

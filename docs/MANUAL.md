@@ -678,5 +678,5 @@ widget builders in `src/gui/*.cpp`, rebuild, and re-export the snapshot.
 
 ---
 
-*Generated from source at version 0.2.0 ("Core Separation"). When a feature's
+*Generated from source at version 0.3.0 ("Detection"). When a feature's
 status changes, update §12 in the same commit.*

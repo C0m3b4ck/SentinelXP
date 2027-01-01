@@ -56,8 +56,8 @@ public:
     bool initialized() const;
 
     /* ---- front-end / identity ---- */
-    static std::string version();                 /* "0.2.0"        */
-    static std::string codename();                /* "Core Separation" */
+    static std::string version();                 /* "0.3.0"        */
+    static std::string codename();                /* "Detection"       */
     static std::string platform_name();           /* "Windows XP" / "Linux" ... */
     std::string status_summary() const;           /* multi-line plain-text status */
 

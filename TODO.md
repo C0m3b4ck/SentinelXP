@@ -1,7 +1,8 @@
 # SentinelXP — TODO
 
-Status notes for the next session. `v0.2.0-beta.1` ("Core Separation") is
-released: engine + CLI only, no GUI stub code.
+Status notes for the next session. `v0.3.0-beta` ("Detection"): version
+constants bumped; GUI shows "SentinelXP Beta 0.3.0" (window title + home
+banner, per the sentinelxp.fl design).
 
 ## Done
 

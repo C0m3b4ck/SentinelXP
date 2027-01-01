@@ -32,10 +32,10 @@ static std::string make_tmpfile(const char* tag, const std::string& content) {
 }
 
 TEST(identity_constants) {
-    ASSERT_TRUE(SentinelEngine::version() == "0.2.0");
+    ASSERT_TRUE(SentinelEngine::version() == "0.3.0");
     ASSERT_TRUE(!SentinelEngine::codename().empty());
     ASSERT_TRUE(!SentinelEngine::platform_name().empty());
-    ASSERT_TRUE(SentinelEngine::codename() == "Core Separation");
+    ASSERT_TRUE(SentinelEngine::codename() == "Detection");
 }
 
 TEST(init_sets_runtime_layout) {

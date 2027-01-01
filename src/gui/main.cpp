@@ -367,22 +367,16 @@ static void light(Fl_Box* b, const char* name, bool on, std::string& cache) {
 void gui_build_home(Fl_Group* g) {
     g->begin();
 
-    /* copy_label, not the constructor: FLTK stores the label pointer
-       without copying, so a temporary's c_str() would dangle. */
-    Fl_Box* title = new Fl_Box(20, 14, 900, 34);
-    title->copy_label(gui_fmt("SentinelXP %s  -  \"%s\"",
-                SentinelEngine::version().c_str(),
-                SentinelEngine::codename().c_str()).c_str());
-    title->box(FL_FLAT_BOX);
-    title->labelfont(FL_HELVETICA_BOLD);
-    title->labelsize(18);
-    title->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-
-    Fl_Box* plat = new Fl_Box(20, 48, 900, 20);
-    plat->copy_label((std::string("Target platform: ") + SentinelEngine::platform_name()).c_str());
-    plat->box(FL_FLAT_BOX);
-    plat->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
-    plat->labelsize(12);
+    /* Version banner - design position per sentinelxp.fl: bottom of the
+       page, under the hint text.  copy_label, not the constructor: FLTK
+       stores the label pointer without copying, so a temporary's c_str()
+       would dangle. */
+    Fl_Box* ver = new Fl_Box(20, 391, 900, 34);
+    ver->copy_label(gui_fmt("SentinelXP Beta %s",
+                SentinelEngine::version().c_str()).c_str());
+    ver->box(FL_FLAT_BOX);
+    ver->labelsize(18);
+    ver->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 
     /* shield lights */
     Fl_Box* lbl = new Fl_Box(20, 84, 300, 20, "Protection status:");
@@ -801,9 +795,8 @@ static void gui_build_ui(SentinelEngine& engine) {
     if (st.win_w >= 640 && st.win_h >= 480) { W = st.win_w; H = st.win_h; }
 
     g_win = new GuiWindow(W, H,
-        gui_dup(gui_fmt("SentinelXP %s - %s",
-                SentinelEngine::version().c_str(),
-                SentinelEngine::codename().c_str())));
+        gui_dup(gui_fmt("SentinelXP Beta %s",
+                SentinelEngine::version().c_str())));
     g_win->resizable(0);
     g_win->size_range(640, 480, 0, 0);
     g_win->callback(win_close_cb);

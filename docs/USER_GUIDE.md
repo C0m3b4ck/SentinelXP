@@ -1,6 +1,6 @@
 # SentinelXP User Guide
 
-SentinelXP 0.2.0 ("Core Separation") — an antivirus and diagnostics toolkit
+SentinelXP 0.3.0 ("Detection") — an antivirus and diagnostics toolkit
 for Windows XP (and, via the same engine, other systems). The engine
 (`SentinelEngine`) is shared by three front ends:
 

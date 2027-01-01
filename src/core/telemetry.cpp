@@ -109,7 +109,7 @@ TelemetryCounters::TelemetryCounters()
 Telemetry::Telemetry()
     : mutex_(NULL),
       enabled_(true),
-      anonymize_(false),
+      anonymize_(true),
       max_events_(500),
       max_file_events_(5000),
       file_events_(0),

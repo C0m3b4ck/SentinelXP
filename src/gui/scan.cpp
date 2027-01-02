@@ -81,7 +81,7 @@ static void scan_job_fn(void* a) {
     ScanJobArgs* sa = (ScanJobArgs*)a;
     if (sa->mode == 0)      g_eng->scan_quick();
     else if (sa->mode == 1) g_eng->scan_full();
-    else                    g_eng->scan_directory(sa->path, sa->recursive);
+    else                    g_eng->scan_custom(sa->path, sa->recursive);
     delete sa;
 }
 
@@ -91,7 +91,13 @@ static void fill_results_browser() {
     for (size_t i = 0; i < g_results.size(); i++) {
         const ScanResult& r = g_results[i];
         if (!r.is_threat && !r.low_confidence) continue;  /* clean: not listed */
-        std::string tag = r.is_threat ? "[THREAT] " : "[REVIEW] ";
+        /* Status tag so the user can see at a glance what happened to each
+           finding: already quarantined, still on disk pending a move (auto
+           -quarantine off), or a low-confidence review-only hit. */
+        std::string tag;
+        if (!r.is_threat)       tag = "[REVIEW] ";
+        else if (r.quarantined) tag = "[QUARANTINED] ";
+        else                    tag = "[THREAT - pending move] ";
         std::string line = tag + r.threat_name + "  -  " + r.filepath;
         int idx = (int)i;
         g_result_idx.push_back(idx);
@@ -206,6 +212,7 @@ static void quarantine_selected_cb(Fl_Widget*, void*) {
                      r.filepath.c_str(), r.threat_name.c_str()))
         return;
     if (g_eng->quarantine_file(r.filepath, r.threat_name)) {
+        g_results[idx].quarantined = true;   /* keep the flag in sync for re-renders */
         gui_set_status(gui_fmt("Quarantined: %s", r.filepath.c_str()).c_str());
         /* Mark the row so it is not offered twice. */
         results->text(line, gui_fmt("[QUARANTINED] %s  -  %s",
@@ -374,9 +381,22 @@ static void q_selected_cb(Fl_Widget*, void*) {
 
 void gui_refresh_quarantine() {
     if (!q_browser) return;
+
+    /* Remember the selected entry by a stable key (its original path) so the
+       selection survives the rebuild below instead of jumping back to row 1. */
+    std::string sel_path;
+    int sel_line = q_browser->value();
+    if (sel_line >= 1 && sel_line <= (int)g_qidx.size()) {
+        const std::vector<QuarantineEntry>& qpre = g_eng->quarantine_list();
+        int pidx = g_qidx[sel_line - 1];
+        if (pidx >= 0 && pidx < (int)qpre.size())
+            sel_path = qpre[pidx].original_path;
+    }
+
     q_browser->clear();
     g_qidx.clear();
     const std::vector<QuarantineEntry>& q = g_eng->quarantine_list();
+    int reselect = 0;
     for (size_t i = 0; i < q.size(); i++) {
         const QuarantineEntry& e = q[i];
         std::string line = gui_fmt("%s  |  %s  |  %s",
@@ -386,8 +406,11 @@ void gui_refresh_quarantine() {
         int idx = (int)i;
         g_qidx.push_back(idx);
         q_browser->add(line.c_str(), &g_qidx.back());
+        if (!sel_path.empty() && e.original_path == sel_path)
+            reselect = (int)i + 1;   /* Fl_Browser lines are 1-based */
     }
-    gui_set_status(gui_fmt("Quarantine holds %d item(s).", (int)q.size()).c_str());
+    if (reselect >= 1 && reselect <= (int)q.size())
+        q_browser->select(reselect, 1);
 }
 
 static void q_restore_cb(Fl_Widget*, void*) {

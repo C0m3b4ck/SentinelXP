@@ -189,6 +189,10 @@ void SentinelEngine::scan_directory(const std::string& path, bool recursive) {
     scanner_.scan_directory(path, recursive);
 }
 
+void SentinelEngine::scan_custom(const std::string& path, bool recursive) {
+    scanner_.scan_custom(path, recursive);
+}
+
 void SentinelEngine::scan_quick() { scanner_.scan_quick(); }
 void SentinelEngine::scan_full()  { scanner_.scan_full(); }
 void SentinelEngine::stop_scan()  { scanner_.stop_scan(); }

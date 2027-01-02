@@ -1,6 +1,7 @@
 #include "sentinel/scanner.h"
 #include "sentinel/quarantine.h"
 #include "sentinel/compat.h"
+#include "sentinel/platform.h"
 #include <fstream>
 #include <sstream>
 #include <algorithm>
@@ -203,21 +204,24 @@ void Scanner::process_file(const std::string& filepath) {
     ScanResult result;
     if (check_file(filepath, result)) {
         app_state.threats_found++;
-        app_state.scan_results.push_back(result);
 
         /* Never move a file based on a fuzzy/heuristic guess.  Auto-quarantine
-           is also opt-in (AppState default is false). */
+           is also opt-in (AppState default is false).  When the file is moved,
+           flag the result so the GUI shows it as quarantined rather than
+           "pending move"; otherwise it stays on disk and is marked pending. */
         if (app_state.auto_quarantine && !result.low_confidence) {
-            quarantine_file(filepath, result.threat_name);
+            if (quarantine_file(filepath, result.threat_name))
+                result.quarantined = true;
         }
+        app_state.scan_results.push_back(result);
     }
 }
 
-void Scanner::quarantine_file(const std::string& filepath, const std::string& threat_name) {
+bool Scanner::quarantine_file(const std::string& filepath, const std::string& threat_name) {
     /* Single implementation lives in QuarantineManager: unique safe names,
        no-clobber moves, containment checks and an atomic index write. */
     QuarantineManager manager(app_state);
-    manager.quarantine_file(filepath, threat_name);
+    return manager.quarantine_file(filepath, threat_name);
 }
 
 void Scanner::log_result(const ScanResult& result) {
@@ -304,6 +308,23 @@ void Scanner::scan_file(const std::string& filepath) {
     app_state.scan_cancelled = false;
     app_state.scan_progress = 0;
     process_file(filepath);
+    app_state.scan_progress = 100;
+    app_state.scan_in_progress = false;
+}
+
+void Scanner::scan_custom(const std::string& path, bool recursive) {
+    /* User-chosen target from the Scan page's "Custom..." mode.  Unlike a bare
+       scan_directory() call this resets the counters and drives the progress
+       state, so the GUI shows a clean, self-contained run.  A directory is
+       walked (optionally recursively); a single file is checked on its own. */
+    app_state.scan_in_progress = true;
+    app_state.scan_cancelled = false;
+    app_state.scan_progress = 0;
+    app_state.reset_stats();
+    if (Platform::is_dir(path))
+        scan_directory(path, recursive);
+    else
+        process_file(path);
     app_state.scan_progress = 100;
     app_state.scan_in_progress = false;
 }

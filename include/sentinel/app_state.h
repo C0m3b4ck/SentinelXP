@@ -14,8 +14,14 @@ struct ScanResult {
     /* True for fuzzy/heuristic matches.  Such results may be shown to the
        user but must never be auto-quarantined. */
     bool low_confidence;
+    /* True once the file has actually been moved into the quarantine folder
+       (auto-quarantine or a manual "Quarantine..." action).  A detected threat
+       with this flag still false is sitting on disk untouched - the results
+       list labels it "pending move" so the user knows it was not quarantined
+       (e.g. while auto-quarantine is disabled). */
+    bool quarantined;
 
-    ScanResult() : is_threat(false), low_confidence(false) {}
+    ScanResult() : is_threat(false), low_confidence(false), quarantined(false) {}
 };
 
 struct QuarantineEntry {

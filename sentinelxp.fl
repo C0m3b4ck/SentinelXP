@@ -1282,9 +1282,9 @@ Only run samples you intend to analyse, preferably inside a throwaway VM.}
           xywh {15 430 360 45}
         }
         Fl_Box {} {
-          label {Configuration file: /home/sb3x/Code/SentinelXP/settings/settings.ini
-Quarantine:         /home/sb3x/Code/SentinelXP/quarantine
-Logs:               /home/sb3x/Code/SentinelXP/logs/sentinel.log}
+          label {Configuration file: <settings.ini>
+Quarantine:         <quarantine folder>
+Logs:               <sentinel.log>}
           xywh {10 305 335 40} box FLAT_BOX labelsize 15 align 21
         }
       }

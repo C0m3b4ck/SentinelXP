@@ -60,12 +60,12 @@ if [ "$ARCH" = x86 ]; then
     CLI_BIN=SentinelXP_xp.exe
     GUI_BIN=SentinelXP_gui_xp.exe
     : "${VM:=winxp_x86}"
-    XP_ISO='/home/sb3x/Downloads/Windows XP (x86).iso'
+    XP_ISO="${XP_ISO:-$HOME/Downloads/Windows XP (x86).iso}"
 else
     CLI_BIN=SentinelXP_xp64.exe
     GUI_BIN=SentinelXP_gui_xp64.exe
     : "${VM:=winxp_x64}"
-    XP_ISO='/home/sb3x/Downloads/Windows XP (x64).iso'
+    XP_ISO="${XP_ISO:-$HOME/Downloads/Windows XP (x64).iso}"
 fi
 
 echo "==> SentinelXP VM deploy: arch=$ARCH vm=$VM"

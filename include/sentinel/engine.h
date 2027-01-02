@@ -95,6 +95,7 @@ public:
     /* ---- scanning conveniences ---- */
     void scan_file(const std::string& path);
     void scan_directory(const std::string& path, bool recursive);
+    void scan_custom(const std::string& path, bool recursive);
     void scan_quick();
     void scan_full();
     void stop_scan();

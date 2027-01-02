@@ -100,7 +100,6 @@ bool Settings::load(const std::string& path, AppState& state) {
         else if (key == "pup_scan_browser") state.pup_scan_browser = parse_bool(val);
         else if (key == "pup_scan_scheduled") state.pup_scan_scheduled = parse_bool(val);
         else if (key == "pup_scan_files") state.pup_scan_files = parse_bool(val);
-        else if (key == "current_panel") state.current_panel = parse_int(val);
         else if (key == "win_x") state.win_x = parse_int(val);
         else if (key == "win_y") state.win_y = parse_int(val);
         else if (key == "win_w") state.win_w = parse_int(val);
@@ -154,7 +153,6 @@ bool Settings::save(const std::string& path, const AppState& state) {
     f << "start_with_windows=" << (state.start_with_windows ? "1" : "0") << "\n";
     f << "minimize_to_tray=" << (state.minimize_to_tray ? "1" : "0") << "\n";
     f << "check_updates=" << (state.check_updates ? "1" : "0") << "\n";
-    f << "current_panel=" << state.current_panel << "\n";
 
     f << "\n[Window]\n";
     f << "win_x=" << state.win_x << "\n";

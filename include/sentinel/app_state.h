@@ -100,9 +100,6 @@ public:
     std::vector<QuarantineEntry> quarantine_entries;
     std::vector<ConnectionInfo> active_connections;
 
-    int current_panel;
-    enum Panel { PANEL_HOME, PANEL_SCAN, PANEL_SHIELDS, PANEL_TOOLS, PANEL_SETTINGS, PANEL_ABOUT, PANEL_PASSWORD };
-
     /* Persisted main-window geometry (GUI).  win_w/win_h == 0 means
        "not saved yet": the window keeps its built-in default size. */
     int win_x;

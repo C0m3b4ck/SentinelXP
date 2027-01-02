@@ -334,11 +334,9 @@ static void gui_shutdown_ui() {
             return;
     }
     g_quitting = true;
-    /* Persist the current page for the next start.  Window geometry is
-       deliberately NOT persisted: the window always opens at the size the
-       user drew in sentinelxp.fl, which is the point of driving the GUI
-       from the design. */
-    g_eng->state().current_panel = g_page;
+    /* Window geometry is deliberately NOT persisted: the window always opens
+       at the size the user drew in sentinelxp.fl, which is the point of
+       driving the GUI from the design.  The launch page is always Home. */
     gui_save_settings();
     g_eng->save_settings();
     Fl::delete_widget(g_win);
@@ -629,86 +627,18 @@ void gui_build_about(Fl_Group* g) {
 /* window resizing                                                     */
 /* ------------------------------------------------------------------ */
 
-/* The window is resizable by the window manager, but
-   FLTK 1.1 stretches no child with it (Fl_Window's resizable child is null),
-   so a resized window would keep the fixed 726x504 layout with dead space.
-   gui_reflow re-fits the chrome whenever the size changes: the toolbar spans
-   the top, the status bar (while still a direct child of the window) is pinned
-   to the bottom, and each page fills down to the status bar.  Each page's
-   content is then rescaled proportionally to fit (reflow_apply_page below), so
-   a resized window has no dead space: containers (browsers, text areas, tabs)
-   grow while controls keep their designed size and merely move.  A no-op until
-   the size actually changes, so the design renders pixel-identical on launch. */
+/* The window is resizable by the window manager, but FLTK stretches no child
+   with it (Fl_Window's resizable child is null).  gui_reflow re-fits the
+   chrome whenever the size changes: the toolbar spans the top, the status bar
+   (while still a direct child of the window) is pinned to the bottom, and each
+   page fills down to the status bar.  Page content is deliberately left at its
+   designed geometry: an earlier version rescaled every descendant with the
+   window, but scaling positions while buttons kept their fixed size made
+   controls slide relative to the growing containers and overlap on resize.
+   The content is therefore never moved now; enlarging the window can leave
+   empty space around the design.  A no-op until the size actually changes, so
+   the design renders pixel-identical on launch. */
 static int g_reflow_w = 0, g_reflow_h = 0;
-
-/* Per-page design snapshots used to scale a page's content with the window.
-   Every descendant is stored with its parent-relative design geometry; on
-   reflow each widget is repositioned - and, for content widgets, resized - by
-   the page's new-to-design ratio.  Buttons keep their designed size and only
-   move, so controls never balloon; containers grow to fill the page.  Captured
-   once after the design is bound and recomputed from the snapshot on every
-   reflow, so there is no drift.  Parent-before-child order means a nested
-   group's intermediate child-shift from Fl_Group::resize is always overwritten
-   by the explicit resize below. */
-struct ReflowItem {
-    Fl_Widget* w;
-    int x, y, w0, h0;
-    unsigned char stretch;   /* 1 = scale width/height as well as position */
-};
-struct ReflowSnapshot {
-    int ref_w, ref_h;                 /* design size of the page */
-    std::vector<ReflowItem> items;    /* descendants, parent-before-child */
-};
-static ReflowSnapshot g_page_snap[PAGE_COUNT];
-
-static void reflow_capture_tree(Fl_Group* g, std::vector<ReflowItem>& out) {
-    int n = g->children();
-    for (int i = 0; i < n; i++) {
-        Fl_Widget* cw = g->child(i);
-        if (!cw) continue;
-        ReflowItem it;
-        it.w = cw;
-        it.x = cw->x();
-        it.y = cw->y();
-        it.w0 = cw->w();
-        it.h0 = cw->h();
-        /* Fl_Button (and its subclasses Fl_Light_Button / Fl_Check_Button /
-           Fl_Round_Button) keep a fixed size; everything else stretches. */
-        it.stretch = (dynamic_cast<Fl_Button*>(cw) == 0) ? 1 : 0;
-        out.push_back(it);
-        if (Fl_Group* cg = dynamic_cast<Fl_Group*>(cw))
-            reflow_capture_tree(cg, out);
-    }
-}
-
-static void reflow_capture_pages() {
-    for (int i = 0; i < PAGE_COUNT; i++) {
-        Fl_Group* p = g_pages[i];
-        if (!p) continue;
-        g_page_snap[i].ref_w = p->w();
-        g_page_snap[i].ref_h = p->h();
-        g_page_snap[i].items.clear();
-        reflow_capture_tree(p, g_page_snap[i].items);
-    }
-}
-
-static void reflow_apply_page(int page, int new_w, int new_h) {
-    ReflowSnapshot& snap = g_page_snap[page];
-    if (snap.ref_w <= 0 || snap.ref_h <= 0) return;
-    const double fx = (double)new_w / (double)snap.ref_w;
-    const double fy = (double)new_h / (double)snap.ref_h;
-    for (size_t k = 0; k < snap.items.size(); k++) {
-        ReflowItem& it = snap.items[k];
-        if (!it.w) continue;
-        int nx = (int)(it.x * fx + 0.5);
-        int ny = (int)(it.y * fy + 0.5);
-        int nw = it.stretch ? (int)(it.w0 * fx + 0.5) : it.w0;
-        int nh = it.stretch ? (int)(it.h0 * fy + 0.5) : it.h0;
-        if (nw < 1) nw = 1;
-        if (nh < 1) nh = 1;
-        it.w->resize(nx, ny, nw, nh);
-    }
-}
 
 static void gui_reflow(Fl_Double_Window* w) {
     if (!w) return;
@@ -732,9 +662,6 @@ static void gui_reflow(Fl_Double_Window* w) {
         if (nw < 1) nw = 1;
         if (nh < 1) nh = 1;
         p->resize(p->x(), p->y(), nw, nh);
-        /* Scale the page's content with it so a resized window has no dead
-           space: containers grow, controls keep their size and just move. */
-        reflow_apply_page(i, nw, nh);
     }
     w->redraw();
 }
@@ -837,10 +764,6 @@ static void gui_bind_ui(Fl_Double_Window* w) {
     gui_build_investigate(g_pages[PAGE_INVESTIGATE]);
     gui_build_settings(g_pages[PAGE_SETTINGS]);
     gui_build_about(g_pages[PAGE_ABOUT]);
-
-    /* Snapshot the design geometry of every page (after all dynamic widgets
-       are built) so gui_reflow can scale content when the window resizes. */
-    reflow_capture_pages();
 }
 
 /* ------------------------------------------------------------------ */
@@ -871,9 +794,9 @@ int main(int argc, char** argv) {
     gui_bind_ui(w);
 
     /* Make the window genuinely resizable: no single child absorbs the resize
-       (gui_reflow scales the page content instead), and the size is clamped at
-       the design size on the small end so content can never be squeezed into
-       an unusable overlap. */
+       (gui_reflow re-fits the chrome and page bounds instead), and the size is
+       clamped at the design size on the small end so content can never be
+       squeezed into an unusable overlap. */
     w->resizable(0);
     {
         int maxw = Fl::w(), maxh = Fl::h();
@@ -884,20 +807,9 @@ int main(int argc, char** argv) {
 
     engine.telemetry_begin_session();
 
-    /* The design exports all pages hidden, so show the page that was
-       current at last exit explicitly. */
-    int start = PAGE_HOME;
-    switch (engine.state().current_panel) {
-        case AppState::PANEL_HOME:     start = PAGE_HOME; break;
-        case AppState::PANEL_SCAN:     start = PAGE_SCAN; break;
-        case AppState::PANEL_SHIELDS:  start = PAGE_SHIELDS; break;
-        case AppState::PANEL_TOOLS:    start = PAGE_TOOLS; break;
-        case AppState::PANEL_SETTINGS: start = PAGE_SETTINGS; break;
-        case AppState::PANEL_ABOUT:    start = PAGE_ABOUT; break;
-        default: break;
-    }
-    if (!g_pages[start]) start = PAGE_HOME;
-    g_page = start;
+    /* The design exports all pages hidden.  The app always opens on the Home
+       page (it no longer remembers the last panel), so show Home explicitly. */
+    g_page = PAGE_HOME;
     gui_show_only_page(g_page);   /* show the start page; hide all others */
     for (int i = 0; i < PAGE_COUNT; i++)
         if (g_nav[i]) g_nav[i]->value(i == g_page ? 1 : 0);

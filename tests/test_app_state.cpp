@@ -38,11 +38,6 @@ TEST(app_state_scan_defaults) {
     ASSERT_EQ(state.files_quarantined, 0);
 }
 
-TEST(app_state_panel_default) {
-    AppState state;
-    ASSERT_EQ(state.current_panel, AppState::PANEL_HOME);
-}
-
 TEST(app_state_reset_stats) {
     AppState state;
     state.total_files_scanned = 100;
@@ -67,16 +62,6 @@ TEST(app_state_paths) {
     ASSERT_STREQ(state.quarantine_dir.c_str(), "quarantine/");
     ASSERT_STREQ(state.log_path.c_str(), "logs/sentinel.log");
     ASSERT_STREQ(state.hash_db_path.c_str(), "data/malware_hashes.db");
-}
-
-TEST(app_state_panel_enum) {
-    ASSERT_EQ(AppState::PANEL_HOME, 0);
-    ASSERT_EQ(AppState::PANEL_SCAN, 1);
-    ASSERT_EQ(AppState::PANEL_SHIELDS, 2);
-    ASSERT_EQ(AppState::PANEL_TOOLS, 3);
-    ASSERT_EQ(AppState::PANEL_SETTINGS, 4);
-    ASSERT_EQ(AppState::PANEL_ABOUT, 5);
-    ASSERT_EQ(AppState::PANEL_PASSWORD, 6);
 }
 
 RUN_ALL_TESTS()

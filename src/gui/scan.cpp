@@ -34,6 +34,36 @@ static Fl_Round_Button* m_custom = 0;
 static Fl_Input*        c_path = 0;
 static Fl_Check_Button* c_recursive = 0;
 
+/* Scan-mode radio group (Quick / Full / Custom).  FLTK round buttons are
+   independent toggles, not an automatic radio group, so exclusivity is
+   enforced here: checking one unchecks the other two, and clicking the
+   already-checked one re-checks it, so exactly one mode is always selected.
+   start_scan_cb then reads the checked button to pick the scan mode. */
+static Fl_Round_Button* g_mode_btns[3] = {0, 0, 0};
+
+static void set_scan_mode(int which) {
+    for (int i = 0; i < 3; i++)
+        if (g_mode_btns[i]) g_mode_btns[i]->value(i == which ? 1 : 0);
+}
+
+static void scan_mode_cb(Fl_Widget*, void* data) {
+    int which = (int)(long)data;
+    Fl_Round_Button* b = (which >= 0 && which < 3) ? g_mode_btns[which] : 0;
+    if (!b) return;
+    if (b->value()) {
+        /* Just checked: clear the other two. */
+        for (int i = 0; i < 3; i++)
+            if (i != which && g_mode_btns[i]) g_mode_btns[i]->value(0);
+    } else {
+        /* Just unchecked: if no other mode is checked, keep this one on so
+           the group always has exactly one selection. */
+        bool any = false;
+        for (int i = 0; i < 3; i++)
+            if (i != which && g_mode_btns[i] && g_mode_btns[i]->value()) any = true;
+        if (!any) b->value(1);
+    }
+}
+
 /* Scan options.  Bound straight to AppState (the scanner reads these flags
    at scan time); the same fields also live on the Settings page, so both
    pages stay in sync via gui_refresh_scan()/gui_refresh_settings(). */
@@ -85,6 +115,26 @@ static void scan_job_fn(void* a) {
     delete sa;
 }
 
+/* One-line status summary under the results list.  Breaking the listing down
+   into pending / quarantined / review-only makes the difference between a
+   threat that is still on disk and one that has already been moved obvious
+   at a glance (the row tags carry the same distinction per entry). */
+static void update_results_summary() {
+    if (!summary) return;
+    int pending = 0, quarantined = 0, review = 0;
+    for (size_t i = 0; i < g_result_idx.size(); i++) {
+        const ScanResult& r = g_results[g_result_idx[i]];
+        if (!r.is_threat)           review++;
+        else if (r.quarantined)     quarantined++;
+        else                        pending++;
+    }
+    summary->copy_label(gui_fmt(
+        "%d entries listed:  %d threat(s) PENDING quarantine,  %d quarantined,"
+        "  %d review-only.  (Clean files are not listed.)",
+        (int)g_result_idx.size(), pending, quarantined, review).c_str());
+    summary->redraw();
+}
+
 static void fill_results_browser() {
     results->clear();
     g_result_idx.clear();
@@ -103,10 +153,7 @@ static void fill_results_browser() {
         g_result_idx.push_back(idx);
         results->add(line.c_str(), &g_result_idx.back());
     }
-    summary->copy_label(gui_fmt("%d entries listed (threats and review-only "
-                               "findings; clean files are not listed).",
-                               (int)g_result_idx.size()).c_str());
-    summary->redraw();
+    update_results_summary();
     detail->copy_label("Select an entry to see details.");
     detail->redraw();
 }
@@ -129,8 +176,8 @@ static void scan_job_done(void*) {
 
 static void start_scan_cb(Fl_Widget*, void*) {
     int mode = 2;
-    if (m_quick->value()) mode = 0;
-    else if (m_full->value()) mode = 1;
+    if (m_quick && m_quick->value()) mode = 0;
+    else if (m_full && m_full->value()) mode = 1;
 
     std::string path;
     bool recursive = c_recursive->value() != 0;
@@ -166,7 +213,15 @@ static void stop_scan_cb(Fl_Widget*, void*) {
 
 static void browse_cb(Fl_Widget*, void*) {
     std::string p = gui_pick_file("Choose file or directory to scan", "*");
-    if (!p.empty() && c_path) c_path->value(gui_dup(p));
+    if (!p.empty() && c_path) {
+        c_path->value(gui_dup(p));
+        set_scan_mode(2);   /* picking a path means a custom scan */
+    }
+}
+
+static void c_path_cb(Fl_Widget*, void*) {
+    /* Typing or pasting a path means the user wants a custom scan. */
+    set_scan_mode(2);
 }
 
 static void result_selected_cb(Fl_Widget*, void*) {
@@ -175,15 +230,21 @@ static void result_selected_cb(Fl_Widget*, void*) {
     int idx = g_result_idx[line - 1];
     if (idx < 0 || idx >= (int)g_results.size()) return;
     const ScanResult& r = g_results[idx];
+    std::string qstat;
+    if (!r.is_threat)        qstat = "n/a (review-only finding)";
+    else if (r.quarantined)  qstat = "DONE - file moved to quarantine";
+    else                     qstat = "PENDING - file still on disk";
     std::string txt = gui_fmt(
         "Path:     %s\n"
         "Verdict:  %s\n"
+        "Quarantine: %s\n"
         "Threat:   %s\n"
         "Confidence: %s\n"
         "Action:   %s\n"
         "Hash:     %s",
         r.filepath.c_str(),
         r.is_threat ? "THREAT" : (r.low_confidence ? "REVIEW ONLY" : "clean"),
+        qstat.c_str(),
         r.threat_name.empty() ? "-" : r.threat_name.c_str(),
         r.low_confidence ? "low (heuristic/fuzzy - never auto-quarantined)"
                          : "high",
@@ -217,6 +278,7 @@ static void quarantine_selected_cb(Fl_Widget*, void*) {
         /* Mark the row so it is not offered twice. */
         results->text(line, gui_fmt("[QUARANTINED] %s  -  %s",
                                     r.threat_name.c_str(), r.filepath.c_str()).c_str());
+        update_results_summary();
     } else {
         fl_alert("Quarantine failed (see status bar / logs).");
         gui_set_status("Quarantine failed.");
@@ -250,8 +312,7 @@ void gui_scan_page_start(int mode) {
         gui_set_status("Another task is running; wait for it to finish.");
         return;
     }
-    if (mode == 0) m_quick->value(1);
-    else if (mode == 1) m_full->value(1);
+    set_scan_mode(mode == 1 ? 1 : 0);
     start_scan_cb(0, 0);
 }
 
@@ -282,7 +343,13 @@ void gui_build_scan(Fl_Group* g) {
     m_quick  = gui_bind<Fl_Round_Button>(g, "Quick");
     m_full   = gui_bind<Fl_Round_Button>(g, "Full system");
     m_custom = gui_bind<Fl_Round_Button>(g, "Custom...");
-    if (m_quick) m_quick->value(1);
+    g_mode_btns[0] = m_quick;
+    g_mode_btns[1] = m_full;
+    g_mode_btns[2] = m_custom;
+    if (m_quick)  m_quick->callback(scan_mode_cb, (void*)(long)0);
+    if (m_full)   m_full->callback(scan_mode_cb, (void*)(long)1);
+    if (m_custom) m_custom->callback(scan_mode_cb, (void*)(long)2);
+    set_scan_mode(0);   /* Quick is the default; set_scan_mode keeps it exclusive */
 
     /* scan options (same AppState fields as the Settings page) */
     opt_hidden   = gui_bind<Fl_Check_Button>(g, "Hidden files");
@@ -299,6 +366,10 @@ void gui_build_scan(Fl_Group* g) {
     gui_refresh_scan();
 
     c_path = gui_first<Fl_Input>(g);   /* the page's only (unlabeled) input */
+    if (c_path) {
+        c_path->callback(c_path_cb);
+        c_path->when(FL_WHEN_CHANGED);
+    }
     c_recursive = gui_bind<Fl_Check_Button>(g, "recursive");
 
     b_browse = gui_bind<Fl_Button>(g, "Browse...");

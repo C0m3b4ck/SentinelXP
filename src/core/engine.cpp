@@ -78,8 +78,42 @@ bool SentinelEngine::init(const std::string& app_dir) {
     telemetry_.set_path(Platform::join(Platform::config_dir(), "telemetry.tsv"));
     telemetry_.begin_session();
 
+    /* Startup module auto-arm (Settings toggles).  Failures are non-fatal:
+       a module that cannot start (missing rights, already running) simply
+       stays off and the Shields lights reflect the real state.  The quick
+       scan is deliberately NOT run here -- a synchronous scan would block
+       startup; the GUI triggers it as a background job instead. */
+    if (s.real_time_protection)
+        realtime_.start_monitoring(Platform::temp_dir());
+    if (s.network_monitor)
+        network_.start();
+    if (s.watchdog_on_startup) {
+        SysDirMonitorConfig cfg;
+        sysdir_monitor_.start(cfg);
+    }
+
+    /* Keep the logon Run-key entry in sync with the setting. */
+    if (s.start_with_windows)
+        compat_add_to_startup(s.minimize_to_tray);
+    else
+        compat_remove_from_startup();
+
     initialized_ = true;
     return true;
+}
+
+/* ---- startup registration ---- */
+
+bool SentinelEngine::add_to_startup() {
+    return compat_add_to_startup(state_.minimize_to_tray);
+}
+
+bool SentinelEngine::remove_from_startup() {
+    return compat_remove_from_startup();
+}
+
+bool SentinelEngine::in_startup() const {
+    return compat_is_in_startup();
 }
 
 void SentinelEngine::shutdown() {

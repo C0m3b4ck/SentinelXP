@@ -192,11 +192,18 @@ void RealtimeMonitor::process_change(const std::string& filepath, const std::str
             ext = filepath.substr(dot);
         std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
 
-        if (ext == ".exe" || ext == ".dll" || ext == ".bat" || ext == ".cmd") {
+        /* Executable-class extensions are flagged on sight.  .com/.scr/.pif
+           were missing from the list, which is why a dropped eicar.com went
+           unnoticed. */
+        if (ext == ".exe" || ext == ".dll" || ext == ".bat" || ext == ".cmd" ||
+            ext == ".com" || ext == ".scr" || ext == ".pif") {
             change.flagged = true;
         }
 
-        if (event_type == "MODIFIED") {
+        /* Known-bad hash check on creation as well as modification: a file
+           dropped into the watched directory is matched against the database
+           even when its extension is not executable-class. */
+        if (event_type == "MODIFIED" || event_type == "CREATED") {
             std::string hash = HashDatabase::compute_sha256_file(filepath);
             if (!hash.empty()) {
                 HashEntry entry;

@@ -44,6 +44,8 @@ void Settings::set_defaults(AppState& state) {
     state.anti_lockout = true;
     state.start_with_windows = true;
     state.minimize_to_tray = true;
+    state.watchdog_on_startup = false;
+    state.quick_scan_on_startup = false;
     state.check_updates = true;
     state.block_suspicious_countries = false;
     state.enable_blacklist = true;
@@ -92,6 +94,8 @@ bool Settings::load(const std::string& path, AppState& state) {
         else if (key == "anti_lockout") state.anti_lockout = parse_bool(val);
         else if (key == "start_with_windows") state.start_with_windows = parse_bool(val);
         else if (key == "minimize_to_tray") state.minimize_to_tray = parse_bool(val);
+        else if (key == "watchdog_on_startup") state.watchdog_on_startup = parse_bool(val);
+        else if (key == "quick_scan_on_startup") state.quick_scan_on_startup = parse_bool(val);
         else if (key == "check_updates") state.check_updates = parse_bool(val);
         else if (key == "block_suspicious_countries") state.block_suspicious_countries = parse_bool(val);
         else if (key == "enable_blacklist") state.enable_blacklist = parse_bool(val);
@@ -125,6 +129,7 @@ bool Settings::save(const std::string& path, const AppState& state) {
     f << "auto_quarantine=" << (state.auto_quarantine ? "1" : "0") << "\n";
     f << "vigilant_mode=" << (state.vigilant_mode ? "1" : "0") << "\n";
     f << "anti_lockout=" << (state.anti_lockout ? "1" : "0") << "\n";
+    f << "watchdog_on_startup=" << (state.watchdog_on_startup ? "1" : "0") << "\n";
 
     f << "\n[Network]\n";
     f << "network_monitor=" << (state.network_monitor ? "1" : "0") << "\n";
@@ -140,6 +145,7 @@ bool Settings::save(const std::string& path, const AppState& state) {
     f << "scan_archives=" << (state.scan_archives ? "1" : "0") << "\n";
     f << "inspect_executables=" << (state.inspect_executables ? "1" : "0") << "\n";
     f << "fuzzy_hash=" << (state.fuzzy_hash ? "1" : "0") << "\n";
+    f << "quick_scan_on_startup=" << (state.quick_scan_on_startup ? "1" : "0") << "\n";
 
     f << "\n[PUP]\n";
     f << "pup_scan_startup=" << (state.pup_scan_startup ? "1" : "0") << "\n";

@@ -76,6 +76,11 @@ public:
     bool anti_lockout;
     bool start_with_windows;
     bool minimize_to_tray;
+    /* Startup module toggles (Settings > Startup): which protections arm
+       themselves automatically when the app launches.  Real-time and network
+       reuse the real_time_protection / network_monitor flags above. */
+    bool watchdog_on_startup;
+    bool quick_scan_on_startup;
     bool check_updates;
     bool block_suspicious_countries;
     bool enable_blacklist;

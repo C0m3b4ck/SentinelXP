@@ -22,6 +22,7 @@
 
 #include <FL/Fl_Double_Window.H>
 #include <FL/Fl_Group.H>
+#include <FL/Fl_Scroll.H>
 #include <FL/Fl_Light_Button.H>
 #include <FL/Fl_Button.H>
 #include <FL/Fl_Box.H>
@@ -31,8 +32,10 @@
 #include <FL/Fl_Text_Display.H>
 #include <FL/Fl_File_Chooser.H>
 #include <FL/fl_ask.H>
+#include <FL/x.H>   /* fl_msg / fl_xid: tray-message + HWND access */
 
 #include "sentinel/version.h"
+#include "sentinel/compat.h"   /* Run-key + Shell_NotifyIcon helpers */
 
 /* The generated design window (build/gen/sentinelxp_gen.cxx, produced from
    the user's sentinelxp.fl at build time).  Self-declared rather than
@@ -52,6 +55,28 @@ static Fl_Group*  g_pages[PAGE_COUNT];
 static Fl_Light_Button* g_nav[PAGE_COUNT];
 static Fl_Box*    g_status = 0;
 static Fl_Group*  g_toolbar = 0;
+
+/* --tray mode: the main window starts hidden and the app keeps running from
+   the notification area.  FLTK's Win32 window procedure copies every raw
+   message into fl_msg and forwards unhandled ones through Fl::handle(0,0)
+   (see Fl_win32.cxx), so add_handler hooks see the Shell_NotifyIcon
+   callbacks: fl_msg.message == kTrayCallbackMsg, fl_msg.lParam == the tray
+   event (WM_LBUTTONUP / WM_LBUTTONDBLCLK / WM_RBUTTONUP / ...). */
+static Fl_Double_Window* g_tray_win = 0;
+#define kTrayCallbackMsg (WM_APP + 1)
+
+static int tray_hook(int) {
+    if (fl_msg.message != kTrayCallbackMsg) return 0;
+    UINT ev = (UINT)fl_msg.lParam;
+    if (ev == WM_LBUTTONUP || ev == WM_LBUTTONDBLCLK || ev == WM_RBUTTONUP) {
+        if (g_tray_win) {
+            compat_tray_remove((HWND)fl_xid(g_tray_win));
+            g_tray_win->show();
+            Fl::focus(g_tray_win);
+        }
+    }
+    return 1;
+}
 
 Fl_Window* gui_window() { return g_win; }
 
@@ -344,6 +369,7 @@ static void scan_now_cb(Fl_Widget*, void*) { gui_scan_start(0); }
 static void scan_full_cb(Fl_Widget*, void*) { gui_scan_start(1); }
 static void open_quarantine_cb(Fl_Widget*, void*) { gui_goto_page(PAGE_QUARANTINE); }
 static void open_settings_cb(Fl_Widget*, void*) { gui_goto_page(PAGE_SETTINGS); }
+static void fortify_open_cb(Fl_Widget*, void*) { gui_fortify_show(); }
 
 static void rt_toggle_cb(Fl_Widget*, void*) {
     if (g_eng->realtime_running()) {
@@ -397,6 +423,14 @@ void gui_build_home(Fl_Group* g) {
         b->callback(open_quarantine_cb);
     if (Fl_Button* b = gui_bind<Fl_Button>(g, "Settings"))
         b->callback(open_settings_cb);
+
+    /* Fortification (port rules + service control): created programmatically
+       because the fluid design has no button for it; it sits in the
+       right-hand action column, below the description box. */
+    g->begin();
+    Fl_Button* b_fortify = new Fl_Button(590, 392, 140, 32, "Fortification");
+    g->end();
+    b_fortify->callback(fortify_open_cb);
 
     gui_update_home();
 }
@@ -468,6 +502,13 @@ bool gui_save_settings() {
     /* telemetry toggles are live; persist the ini + hardening answers */
     bool ok = g_eng->save_settings();
     g_eng->survey().save_answers(gui_hardening_path());
+    if (ok) {
+        /* Keep the logon Run key in sync with the startup toggles; the value
+           carries "--tray" when the user wants tray-only startup. */
+        AppState& st = g_eng->state();
+        if (st.start_with_windows) g_eng->add_to_startup();
+        else                       g_eng->remove_from_startup();
+    }
     return ok;
 }
 
@@ -515,6 +556,41 @@ void gui_build_settings(Fl_Group* g) {
             s_checks[s_nchecks] = cb;
             s_targets[s_nchecks] = rows[i].field;
             s_nchecks++;
+        }
+    }
+
+    /* Startup toggles for the modules the engine can auto-start.  The fluid
+       design has no rows for these, so they are created programmatically in
+       the Interface column, directly below "Minimize to tray". */
+    {
+        Fl_Scroll* sc = gui_first<Fl_Scroll>(g);
+        if (sc) {
+            sc->begin();
+            Fl_Check_Button* cb_wd =
+                new Fl_Check_Button(490, 312, 15, 22, "Watchdog on startup");
+            cb_wd->down_box(FL_DOWN_BOX);
+            Fl_Check_Button* cb_qs =
+                new Fl_Check_Button(490, 336, 15, 22, "Quick scan on startup");
+            cb_qs->down_box(FL_DOWN_BOX);
+            sc->end();
+            cb_wd->value(st.watchdog_on_startup ? 1 : 0);
+            cb_wd->callback(setting_cb, &st.watchdog_on_startup);
+            cb_qs->value(st.quick_scan_on_startup ? 1 : 0);
+            cb_qs->callback(setting_cb, &st.quick_scan_on_startup);
+            if (s_nchecks < 32) {
+                s_checks[s_nchecks] = cb_wd;
+                s_targets[s_nchecks] = &st.watchdog_on_startup;
+                s_nchecks++;
+            }
+            if (s_nchecks < 32) {
+                s_checks[s_nchecks] = cb_qs;
+                s_targets[s_nchecks] = &st.quick_scan_on_startup;
+                s_nchecks++;
+            }
+        } else {
+            fprintf(stderr,
+                    "sentinelxp-gui: settings scroll not found; "
+                    "startup toggles omitted\n");
         }
     }
 
@@ -823,8 +899,33 @@ int main(int argc, char** argv) {
     g_hist.push_back(g_page);
     g_histpos = 0;
 
+    /* The Run key appends --tray when "minimize to tray" is enabled, so a
+       logon launch comes up system-tray-only.  Strip the flag here so FLTK's
+       option parser never sees it. */
+    bool want_tray = false;
+    for (int i = 1; i < argc; ) {
+        if (strcmp(argv[i], "--tray") == 0) {
+            want_tray = true;
+            for (int j = i; j < argc - 1; j++) argv[j] = argv[j + 1];
+            argc--;
+        } else {
+            i++;
+        }
+    }
+
     w->show(argc, argv);
     if (g_pages[g_page]) page_entered(g_page);
+
+    if (want_tray) {
+        /* show() above realized the HWND; hide it again so the app keeps
+           running from the notification area.  Any click on the tray icon
+           restores the window (see tray_hook). */
+        w->hide();
+        g_tray_win = w;
+        Fl::add_handler(tray_hook);
+        compat_tray_add((HWND)fl_xid(w), "SentinelXP (running in tray)", 0,
+                        kTrayCallbackMsg);
+    }
 
     /* Seed the resize tracker with the launched size so the first tick is a
        no-op: the design renders pixel-identical until the user resizes. */
@@ -835,6 +936,10 @@ int main(int argc, char** argv) {
     engine.survey().load_answers(gui_hardening_path());
 
     Fl::repeat_timeout(0.15, tick_cb, 0);
+
+    /* Opt-in startup scan (Settings -> "Quick scan on startup"). */
+    if (engine.state().quick_scan_on_startup)
+        gui_scan_start(0);
 
     Fl::run();
 

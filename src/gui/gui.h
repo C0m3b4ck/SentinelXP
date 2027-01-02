@@ -111,6 +111,10 @@ void gui_refresh_quarantine();
 void gui_build_shields(Fl_Group* g);
 void gui_refresh_shields();
 
+/* Fortification window (programmatic; not part of the fluid design):
+   port + service hardening, opened from the Home page button. */
+void gui_fortify_show();
+
 void gui_build_tools(Fl_Group* g);
 void gui_drain_watchdog();              /* called from gui_tick while running */
 

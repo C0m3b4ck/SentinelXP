@@ -18,6 +18,7 @@
 
 #include <windows.h>
 #include <winsock2.h>
+#include <string>
 #include <ws2tcpip.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -257,8 +258,116 @@ inline DWORD compat_GetTcpTable(PMIB_TCPTABLE pTcpTable, PDWORD pdwSize, BOOL bO
     return result;
 }
 
+/* ---- logon auto-start (HKCU Run key) ---- */
 
+/* The Run-key value name SentinelXP owns; both write and delete use it. */
+#define SENTINEL_RUN_KEY_VALUE "SentinelXP"
 
+/*
+ * Register the current executable for logon auto-start.  `tray_mode`
+ * appends a "--tray" argument so the app comes up system-tray-only when
+ * Windows launches it, while manual launches still show the full window.
+ */
+inline bool compat_add_to_startup(bool tray_mode) {
+    HKEY hKey = NULL;
+    LONG rc = RegCreateKeyExA(HKEY_CURRENT_USER,
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+        0, NULL, 0, KEY_SET_VALUE, NULL, &hKey, NULL);
+    if (rc != ERROR_SUCCESS) return false;
+
+    char path[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
+    bool ok = false;
+    if (n > 0 && n < MAX_PATH - 8) {
+        std::string cmd = std::string("\"") + path + "\"";
+        if (tray_mode) cmd += " --tray";
+        rc = RegSetValueExA(hKey, SENTINEL_RUN_KEY_VALUE, 0, REG_SZ,
+                            (const BYTE*)cmd.c_str(), (DWORD)(cmd.size() + 1));
+        ok = (rc == ERROR_SUCCESS);
+    }
+    RegCloseKey(hKey);
+    return ok;
+}
+
+inline bool compat_remove_from_startup() {
+    HKEY hKey = NULL;
+    LONG rc = RegOpenKeyExA(HKEY_CURRENT_USER,
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+        0, KEY_SET_VALUE, &hKey);
+    if (rc != ERROR_SUCCESS) return false;
+    rc = RegDeleteValueA(hKey, SENTINEL_RUN_KEY_VALUE);
+    RegCloseKey(hKey);
+    /* ERROR_FILE_NOT_FOUND = already absent: the desired end state. */
+    return (rc == ERROR_SUCCESS || rc == ERROR_FILE_NOT_FOUND);
+}
+
+inline bool compat_is_in_startup() {
+    HKEY hKey = NULL;
+    LONG rc = RegOpenKeyExA(HKEY_CURRENT_USER,
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+        0, KEY_READ, &hKey);
+    if (rc != ERROR_SUCCESS) return false;
+    char buf[MAX_PATH];
+    DWORD size = sizeof(buf);
+    DWORD type = 0;
+    rc = RegQueryValueExA(hKey, SENTINEL_RUN_KEY_VALUE, NULL, &type,
+                          (LPBYTE)buf, &size);
+    RegCloseKey(hKey);
+    return (rc == ERROR_SUCCESS);
+}
+
+/* ---- system tray (Shell_NotifyIcon) ----
+ *
+ * The tray icon is process-global: there is exactly one NOTIFYICONDATA per
+ * running app.  The GUI owns the icon window handle and drives add/show/
+ * hide/remove from its window callback.  XP has no tray "creation time"
+ * API, so a hidden window simply leaves its (dead) icon in the notification
+ * area until Explorer cleans it up. */
+
+inline bool compat_tray_add(HWND hwnd, const char* tip, HICON icon, UINT callback_msg) {
+    if (!hwnd) return false;
+    NOTIFYICONDATAA nid;
+    ZeroMemory(&nid, sizeof(nid));
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = hwnd;
+    nid.uID = 1;
+    nid.uFlags = NIF_MESSAGE | NIF_TIP | NIF_ICON;
+    nid.uCallbackMessage = callback_msg;
+    nid.hIcon = icon ? icon : (HICON)LoadImageA(NULL, IDI_APPLICATION,
+                                                IMAGE_ICON, 0, 0, LR_SHARED);
+    {
+        size_t i = 0;
+        for (; tip[i] && i < sizeof(nid.szTip) - 1; ++i) nid.szTip[i] = tip[i];
+        nid.szTip[i] = '\0';
+    }
+    return Shell_NotifyIconA(NIM_ADD, &nid) != 0;
+}
+
+inline bool compat_tray_modify(HWND hwnd, const char* tip) {
+    if (!hwnd) return false;
+    NOTIFYICONDATAA nid;
+    ZeroMemory(&nid, sizeof(nid));
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = hwnd;
+    nid.uID = 1;
+    /* NIF_TIP only: NIM_MODIFY leaves the icon and callback message alone. */
+    nid.uFlags = NIF_TIP;
+    {
+        size_t i = 0;
+        for (; tip[i] && i < sizeof(nid.szTip) - 1; ++i) nid.szTip[i] = tip[i];
+        nid.szTip[i] = '\0';
+    }
+    return Shell_NotifyIconA(NIM_MODIFY, &nid) != 0;
+}
+
+inline bool compat_tray_remove(HWND hwnd) {
+    if (!hwnd) return false;
+    NOTIFYICONDATAA nid;
+    ZeroMemory(&nid, sizeof(nid));
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = hwnd;
+    nid.uID = 1;
+    return Shell_NotifyIconA(NIM_DELETE, &nid) != 0;
 }
 
 #endif

@@ -162,6 +162,13 @@ public:
                                 bool dry_run = true);    /* dry-run default: SAFE */
     std::vector<LocalServiceState> hardening_service_states() const;
 
+    /* ---- startup registration conveniences ----
+     * Logon auto-start via the HKCU Run key.  The GUI mirrors these to the
+     * "start with Windows" setting; init() keeps them in sync on launch. */
+    bool add_to_startup();
+    bool remove_from_startup();
+    bool in_startup() const;
+
     /* ---- telemetry conveniences ---- */
     void telemetry_begin_session();
     TelemetrySnapshot telemetry_snapshot() const;

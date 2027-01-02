@@ -6,7 +6,7 @@ Function {} {open
 } {
   Fl_Window {} {
     label {SentinelXP Beta 0.3.0} open
-    xywh {1914 2016 732 510} type Double visible
+    xywh {1968 1810 732 510} type Double visible
   } {
     Fl_Group {} {open
       xywh {0 4 730 29} box THIN_UP_BOX
@@ -52,8 +52,8 @@ Function {} {open
         xywh {655 4 75 27}
       }
     }
-    Fl_Group {} {
-      xywh {0 32 730 477} hide
+    Fl_Group {} {selected
+      xywh {0 32 730 477}
     } {
       Fl_Box {} {
         label {SentinelXP Beta 0.3.0}
@@ -219,7 +219,7 @@ for confirmation; the sandbox defaults to dry-run.}
     } {
       Fl_Box {} {
         label Quarantine
-        xywh {555 32 80 28} box FLAT_BOX align 20
+        xywh {610 32 80 28} box FLAT_BOX align 20
       }
       Fl_Box {} {
         label {Files moved here by scans or by you.  Restoring puts a file back where it was; deleting removes it permanently.}
@@ -257,14 +257,14 @@ for confirmation; the sandbox defaults to dry-run.}
       } {
         Fl_Group {} {
           label {Real-time} open
-          xywh {0 53 725 362}
+          xywh {0 53 730 362}
         } {
           Fl_Input {} {
-            xywh {2 53 620 24}
+            xywh {110 53 620 24}
           }
           Fl_Box {} {
             label {Directory to watch:}
-            xywh {630 55 95 20} box FLAT_BOX labelsize 11 align 20
+            xywh {5 55 95 20} box FLAT_BOX labelsize 11 align 20
           }
           Fl_Light_Button {} {
             label {Real-time protection}
@@ -497,7 +497,7 @@ here, and bulk actions ask for confirmation.}
       }
     }
     Fl_Group {} {
-      xywh {0 34 730 477}
+      xywh {0 34 730 477} hide
     } {
       Fl_Tabs {} {open
         xywh {0 34 730 477}
@@ -541,11 +541,11 @@ here, and bulk actions ask for confirmation.}
             xywh {12 157 480 90}
           }
           Fl_Button {} {
-            label {Add...} selected
+            label {Add...}
             xywh {495 193 110 24}
           }
           Fl_Button {} {
-            label Remove selected
+            label Remove
             xywh {495 221 110 24}
           }
           Fl_Button {} {
@@ -573,7 +573,7 @@ the files for real.
 
 Extra directories are validated by the engine;
 sensitive system paths are rejected.}
-            xywh {485 40 90 115} box FLAT_BOX labelsize 11 align 21
+            xywh {500 40 90 115} box FLAT_BOX labelsize 11 align 21
           }
         }
         Fl_Group {} {
@@ -994,7 +994,7 @@ Only run samples you intend to analyse, preferably inside a throwaway VM.}
           }
           Fl_Check_Button {} {
             label {I understand this is NOT a security boundary and accept the risk of real execution.}
-            xywh {230 121 486 22} down_box DOWN_BOX labelsize 13
+            xywh {235 121 481 22} down_box DOWN_BOX labelsize 13
           }
           Fl_Button {} {
             label {Run in sandbox}

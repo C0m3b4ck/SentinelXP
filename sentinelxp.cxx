@@ -31,7 +31,6 @@ int main(int argc, char **argv) {
       o->end();
     } // Fl_Group* o
     { Fl_Group* o = new Fl_Group(0, 32, 730, 477);
-      o->hide();
       { Fl_Box* o = new Fl_Box(20, 395, 190, 20, "SentinelXP Beta 0.3.0");
         o->box(FL_FLAT_BOX);
         o->labelsize(18);
@@ -171,7 +170,7 @@ defaults to dry-run.");
     } // Fl_Group* o
     { Fl_Group* o = new Fl_Group(0, 32, 850, 476);
       o->hide();
-      { Fl_Box* o = new Fl_Box(555, 32, 80, 28, "Quarantine");
+      { Fl_Box* o = new Fl_Box(610, 32, 80, 28, "Quarantine");
         o->box(FL_FLAT_BOX);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
@@ -201,10 +200,10 @@ defaults to dry-run.");
     { Fl_Group* o = new Fl_Group(0, 34, 870, 477);
       o->hide();
       { Fl_Tabs* o = new Fl_Tabs(0, 53, 730, 363);
-        { Fl_Group* o = new Fl_Group(0, 53, 725, 362, "Real-time");
-          { new Fl_Input(2, 53, 620, 24);
+        { Fl_Group* o = new Fl_Group(0, 53, 730, 362, "Real-time");
+          { new Fl_Input(110, 53, 620, 24);
           } // Fl_Input* o
-          { Fl_Box* o = new Fl_Box(630, 55, 95, 20, "Directory to watch:");
+          { Fl_Box* o = new Fl_Box(5, 55, 95, 20, "Directory to watch:");
             o->box(FL_FLAT_BOX);
             o->labelsize(11);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
@@ -379,6 +378,7 @@ on.");
       o->end();
     } // Fl_Group* o
     { Fl_Group* o = new Fl_Group(0, 34, 730, 477);
+      o->hide();
       { Fl_Tabs* o = new Fl_Tabs(0, 34, 730, 477);
         { Fl_Group* o = new Fl_Group(0, 40, 725, 360, "Cache");
           { Fl_Box* o = new Fl_Box(12, 50, 500, 1, "Sources (nothing is deleted until you press Clean):");
@@ -424,7 +424,7 @@ on.");
           } // Fl_Box* o
           { new Fl_Browser(12, 317, 600, 83);
           } // Fl_Browser* o
-          { Fl_Box* o = new Fl_Box(485, 40, 90, 115, "The cache cleaner never touches documents,\nprogram files or the registry.\n\
+          { Fl_Box* o = new Fl_Box(500, 40, 90, 115, "The cache cleaner never touches documents,\nprogram files or the registry.\n\
 \nAnalyze only lists what WOULD be deleted.\nClean asks for confirmation and t\
 hen removes\nthe files for real.\n\nExtra directories are validated by the eng\
 ine;\nsensitive system paths are rejected.");
@@ -766,7 +766,7 @@ some routers)?");
           } // Fl_Value_Input* o
           { new Fl_Light_Button(12, 119, 220, 26, "Dry-run (observe only)");
           } // Fl_Light_Button* o
-          { Fl_Check_Button* o = new Fl_Check_Button(230, 121, 486, 22, "I understand this is NOT a security boundary and accept the risk of real exec\
+          { Fl_Check_Button* o = new Fl_Check_Button(235, 121, 481, 22, "I understand this is NOT a security boundary and accept the risk of real exec\
 ution.");
             o->down_box(FL_DOWN_BOX);
             o->labelsize(13);

@@ -25,6 +25,7 @@
 #include <FL/Fl_Light_Button.H>
 #include <FL/Fl_Button.H>
 #include <FL/Fl_Box.H>
+#include <FL/Fl_Browser.H>
 #include <FL/Fl_Check_Button.H>
 #include <FL/Fl_Text_Buffer.H>
 #include <FL/Fl_Text_Display.H>
@@ -703,6 +704,26 @@ void gui_tick() {
 /* design-window orchestrator                                          */
 /* ------------------------------------------------------------------ */
 
+/* FLTK 1.1.x: the fluid design emits plain Fl_Browser widgets.  In FLTK 1.1
+   a plain Fl_Browser has type FL_NORMAL_BROWSER, and Fl_Browser_::handle()
+   deliberately ignores mouse clicks for that type -- selection only works
+   for FL_SELECT_BROWSER / FL_HOLD_BROWSER / FL_MULTI_BROWSER (the official
+   Fl_Select_Browser class is literally an Fl_Browser whose constructor calls
+   type(FL_SELECT_BROWSER), see FL/Fl_Select_Browser.H).  Without this the
+   browsers never react to a click.  Normalize every browser in the tree,
+   once, at bind time. */
+static void gui_fix_browser_clicks(Fl_Widget* w) {
+    if (Fl_Browser* b = dynamic_cast<Fl_Browser*>(w)) {
+        b->type(FL_SELECT_BROWSER);
+        b->when(FL_WHEN_CHANGED); /* click-selection must fire the callback */
+        return;
+    }
+    if (Fl_Group* g = dynamic_cast<Fl_Group*>(w)) {
+        for (int i = 0; i < g->children(); i++)
+            gui_fix_browser_clicks(g->child(i));
+    }
+}
+
 /* Locates the chrome + pages in the generated design window and wires the
    engine behaviour to them.  The design exports its widgets in a fixed
    order: toolbar, then the eight page groups, then the status bar.  Pages
@@ -764,6 +785,8 @@ static void gui_bind_ui(Fl_Double_Window* w) {
     gui_build_investigate(g_pages[PAGE_INVESTIGATE]);
     gui_build_settings(g_pages[PAGE_SETTINGS]);
     gui_build_about(g_pages[PAGE_ABOUT]);
+
+    gui_fix_browser_clicks(w);
 }
 
 /* ------------------------------------------------------------------ */

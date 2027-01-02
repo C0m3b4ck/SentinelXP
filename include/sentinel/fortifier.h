@@ -48,9 +48,6 @@ private:
 #ifdef _WIN32
     bool add_firewall_rule(const std::string& name, unsigned short port);
     bool remove_firewall_rule(const std::string& name);
-#else
-    bool add_iptables_rule(unsigned short port);
-    bool remove_iptables_rule(unsigned short port);
 #endif
 };
 

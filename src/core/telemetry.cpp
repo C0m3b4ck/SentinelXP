@@ -14,8 +14,6 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
-#include <pthread.h>
 #endif
 
 /* =====================================================================
@@ -125,10 +123,6 @@ Telemetry::Telemetry()
     CRITICAL_SECTION* cs = new CRITICAL_SECTION;
     InitializeCriticalSection(cs);
     mutex_ = cs;
-#else
-    pthread_mutex_t* m = new pthread_mutex_t;
-    pthread_mutex_init(m, NULL);
-    mutex_ = m;
 #endif
 }
 
@@ -136,9 +130,6 @@ Telemetry::~Telemetry() {
 #ifdef _WIN32
     CRITICAL_SECTION* cs = (CRITICAL_SECTION*)mutex_;
     if (cs) { DeleteCriticalSection(cs); delete cs; }
-#else
-    pthread_mutex_t* m = (pthread_mutex_t*)mutex_;
-    if (m) { pthread_mutex_destroy(m); delete m; }
 #endif
     mutex_ = NULL;
 }
@@ -146,16 +137,12 @@ Telemetry::~Telemetry() {
 void Telemetry::lock() const {
 #ifdef _WIN32
     if (mutex_) EnterCriticalSection((CRITICAL_SECTION*)mutex_);
-#else
-    if (mutex_) pthread_mutex_lock((pthread_mutex_t*)mutex_);
 #endif
 }
 
 void Telemetry::unlock() const {
 #ifdef _WIN32
     if (mutex_) LeaveCriticalSection((CRITICAL_SECTION*)mutex_);
-#else
-    if (mutex_) pthread_mutex_unlock((pthread_mutex_t*)mutex_);
 #endif
 }
 

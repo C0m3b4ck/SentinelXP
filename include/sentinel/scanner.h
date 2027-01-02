@@ -37,8 +37,6 @@ private:
 
 #ifdef _WIN32
     void scan_directory_win32(const std::string& path, bool recursive);
-#else
-    void scan_directory_posix(const std::string& path, bool recursive);
 #endif
 };
 

@@ -8,12 +8,6 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <direct.h>
-#else
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <unistd.h>
-#include <dirent.h>
-#include <limits.h>
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -60,8 +54,6 @@ static Platform::OsInfo detect_os() {
     else if (g_os.major == 10) info.name = "Windows 10/11";
     else if (info.is_win9x) info.name = "Windows 9x";
     else info.name = "Windows (unknown)";
-#else
-    info.name = "POSIX (Linux)";
 #endif
     return info;
 }
@@ -79,36 +71,26 @@ bool Platform::is_xp_or_later() { return os().is_xp || os().is_vista_or_later; }
 bool Platform::supports_sha256_cryptoapi() {
 #ifdef _WIN32
     return os().is_vista_or_later;
-#else
-    return false;
 #endif
 }
 bool Platform::supports_directory_watch() {
 #ifdef _WIN32
     return os().is_nt;
-#else
-    return true;
 #endif
 }
 bool Platform::supports_firewall_api() {
 #ifdef _WIN32
     return os().is_xp_sp2_or_later || os().is_vista_or_later;
-#else
-    return false;
 #endif
 }
 bool Platform::supports_tcp_table() {
 #ifdef _WIN32
     return os().is_2000 || os().is_xp || os().is_vista_or_later;
-#else
-    return true;
 #endif
 }
 bool Platform::supports_extended_tcp_table() {
 #ifdef _WIN32
     return os().is_vista_or_later;
-#else
-    return true;
 #endif
 }
 
@@ -121,8 +103,6 @@ std::string Platform::join(const std::string& a, const std::string& b) {
     if (b.empty()) return a;
 #ifdef _WIN32
     char sep = '\\';
-#else
-    char sep = '/';
 #endif
     std::string r = a;
     if (r[r.size() - 1] != '/' && r[r.size() - 1] != '\\') r += sep;
@@ -155,11 +135,6 @@ std::string Platform::exe_dir() {
     if (n == 0) return ".";
     std::string s(buf, n);
     return dirname(s);
-#else
-    char buf[PATH_MAX];
-    ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
-    if (n > 0) { buf[n] = '\0'; return dirname(std::string(buf)); }
-    return cwd();
 #endif
 }
 
@@ -173,9 +148,6 @@ std::string Platform::home_dir() {
         GetEnvironmentVariableA("HOMEPATH", p, MAX_PATH) > 0)
         return std::string(d) + std::string(p);
     return exe_dir();
-#else
-    const char* h = getenv("HOME");
-    return h ? std::string(h) : std::string("/");
 #endif
 }
 
@@ -185,9 +157,6 @@ std::string Platform::temp_dir() {
     DWORD n = GetTempPathA(MAX_PATH, buf);
     if (n > 0) return std::string(buf);
     return exe_dir();
-#else
-    const char* t = getenv("TMPDIR");
-    return t ? std::string(t) : std::string("/tmp");
 #endif
 }
 
@@ -197,8 +166,6 @@ std::string Platform::appdata_dir() {
     if (compat_SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, buf) == S_OK)
         return std::string(buf);
     return home_dir();
-#else
-    return std::string(home_dir()) + "/.config";
 #endif
 }
 
@@ -211,10 +178,6 @@ std::string Platform::cwd() {
 #ifdef _WIN32
     char buf[MAX_PATH];
     if (GetCurrentDirectoryA(MAX_PATH, buf)) return std::string(buf);
-    return ".";
-#else
-    char buf[PATH_MAX];
-    if (getcwd(buf, sizeof(buf))) return std::string(buf);
     return ".";
 #endif
 }
@@ -230,9 +193,6 @@ std::string Platform::expand_env(const std::string& s) {
 #ifdef _WIN32
                 DWORD n = GetEnvironmentVariableA(name.c_str(), buf, sizeof(buf));
                 if (n > 0) { out += std::string(buf, n); i = end; continue; }
-#else
-                const char* v = getenv(name.c_str());
-                if (v) { out += v; i = end; continue; }
 #endif
                 (void)buf;
             }
@@ -256,9 +216,6 @@ std::string Platform::expand_env(const std::string& s) {
 bool Platform::exists(const std::string& path) {
 #ifdef _WIN32
     return GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES;
-#else
-    struct stat st;
-    return stat(path.c_str(), &st) == 0;
 #endif
 }
 
@@ -266,9 +223,6 @@ bool Platform::is_dir(const std::string& path) {
 #ifdef _WIN32
     DWORD a = GetFileAttributesA(path.c_str());
     return (a != INVALID_FILE_ATTRIBUTES) && (a & FILE_ATTRIBUTE_DIRECTORY);
-#else
-    struct stat st;
-    return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 #endif
 }
 
@@ -276,9 +230,6 @@ bool Platform::is_file(const std::string& path) {
 #ifdef _WIN32
     DWORD a = GetFileAttributesA(path.c_str());
     return (a != INVALID_FILE_ATTRIBUTES) && !(a & FILE_ATTRIBUTE_DIRECTORY);
-#else
-    struct stat st;
-    return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 #endif
 }
 
@@ -287,9 +238,6 @@ bool Platform::is_symlink(const std::string& path) {
     DWORD a = GetFileAttributesA(path.c_str());
     return (a != INVALID_FILE_ATTRIBUTES) &&
            (a & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
-#else
-    struct stat st;
-    return lstat(path.c_str(), &st) == 0 && S_ISLNK(st.st_mode);
 #endif
 }
 
@@ -304,17 +252,12 @@ bool Platform::make_dir(const std::string& path) {
 #ifdef _WIN32
     if (CreateDirectoryA(path.c_str(), NULL)) return true;
     return GetLastError() == ERROR_ALREADY_EXISTS;
-#else
-    if (mkdir(path.c_str(), 0755) == 0) return true;
-    return is_dir(path);
 #endif
 }
 
 bool Platform::delete_file(const std::string& path) {
 #ifdef _WIN32
     return DeleteFileA(path.c_str()) == TRUE;
-#else
-    return unlink(path.c_str()) == 0;
 #endif
 }
 
@@ -323,9 +266,6 @@ bool Platform::move_file(const std::string& from, const std::string& to) {
     if (MoveFileA(from.c_str(), to.c_str())) return true;
     if (CopyFileA(from.c_str(), to.c_str(), FALSE)) { DeleteFileA(from.c_str()); return true; }
     return false;
-#else
-    if (rename(from.c_str(), to.c_str()) == 0) return true;
-    return false;
 #endif
 }
 
@@ -333,8 +273,6 @@ bool Platform::replace_file(const std::string& from, const std::string& to) {
 #ifdef _WIN32
     return MoveFileExA(from.c_str(), to.c_str(),
                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == TRUE;
-#else
-    return rename(from.c_str(), to.c_str()) == 0;
 #endif
 }
 
@@ -357,10 +295,6 @@ bool Platform::copy_file(const std::string& from, const std::string& to) {
 long long Platform::file_size(const std::string& path) {
 #ifdef _WIN32
     return (long long)compat_GetFileSize(path.c_str());
-#else
-    struct stat st;
-    if (stat(path.c_str(), &st) != 0) return 0;
-    return (long long)st.st_size;
 #endif
 }
 
@@ -374,10 +308,6 @@ long long Platform::file_mtime(const std::string& path) {
         return (long long)(li.QuadPart / 10000000ULL);
     }
     return 0;
-#else
-    struct stat st;
-    if (stat(path.c_str(), &st) != 0) return 0;
-    return (long long)st.st_mtime;
 #endif
 }
 
@@ -394,16 +324,6 @@ std::vector<std::string> Platform::list_dir(const std::string& path) {
         out.push_back(join(path, name));
     } while (FindNextFileA(h, &fd));
     FindClose(h);
-#else
-    DIR* d = opendir(path.c_str());
-    if (!d) return out;
-    struct dirent* e;
-    while ((e = readdir(d)) != NULL) {
-        std::string name = e->d_name;
-        if (name == "." || name == "..") continue;
-        out.push_back(join(path, name));
-    }
-    closedir(d);
 #endif
     return out;
 }
@@ -454,8 +374,6 @@ std::string Platform::normalize_path(const std::string& path) {
     } else if (!p.empty() && p[0] == '/') {
         absolute = true;
     }
-#else
-    if (!p.empty() && p[0] == '/') absolute = true;
 #endif
 
     if (!absolute) {
@@ -470,8 +388,6 @@ std::string Platform::normalize_path(const std::string& path) {
         } else {
             p = base;
         }
-#else
-        p = base;
 #endif
     }
 
@@ -545,31 +461,6 @@ bool Platform::is_sensitive_path(const std::string& path) {
 
     std::string home = Str::lower(normalize_path(home_dir()));
     return p == home;
-#else
-    static const char* kRoots[] = {
-        "/", "/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64",
-        "/libx32", "/proc", "/root", "/sbin", "/sys", "/usr", "/var",
-        "/home", "/media", "/mnt", "/opt", "/srv", "/run", NULL
-    };
-    for (int i = 0; kRoots[i] != NULL; i++)
-        if (p == kRoots[i]) return true;
-
-    static const char* kPrefixes[] = {
-        "/bin/", "/boot/", "/dev/", "/etc/", "/lib/", "/lib32/", "/lib64/",
-        "/libx32/", "/proc/", "/root/", "/sbin/", "/sys/", "/usr/",
-        "/home/", "/media/", "/mnt/", "/opt/", "/srv/", "/run/",
-        "/var/lib/", "/var/log/", "/var/spool/", "/var/run/", "/var/lock/",
-        "/var/cache/", "/var/db/", "/var/backups/", "/var/mail/", "/var/www/",
-        NULL
-    };
-    for (int i = 0; kPrefixes[i] != NULL; i++) {
-        size_t n = strlen(kPrefixes[i]);
-        if (p.size() >= n && p.compare(0, n, kPrefixes[i]) == 0) return true;
-    }
-
-    /* The user's home directory itself must never be a delete root. Note
-       /var/tmp and /tmp are intentionally allowed: they are OS temp areas. */
-    return p == normalize_path(home_dir());
 #endif
 }
 

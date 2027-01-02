@@ -11,12 +11,6 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <winbase.h>
-#else
-#include <pthread.h>
-#include <sys/inotify.h>
-#include <unistd.h>
-#include <X11/Xlib.h>
-#include <X11/Xatom.h>
 #endif
 
 static std::string get_timestamp() {
@@ -31,8 +25,6 @@ RealtimeMonitor::RealtimeMonitor(AppState& state, HashDatabase& db)
     : app_state(state), hash_db(db), running(false), event_callback(NULL), callback_user_data(NULL)
 #ifdef _WIN32
     , monitor_thread(NULL), stop_event(NULL)
-#else
-    , stop_flag(false)
 #endif
 {
 }
@@ -184,64 +176,6 @@ void RealtimeMonitor::monitor_directory_polling() {
     }
 }
 
-#else
-
-void* RealtimeMonitor::monitor_thread_func(void* param) {
-    RealtimeMonitor* self = (RealtimeMonitor*)param;
-    self->monitor_directory_inotify();
-    return NULL;
-}
-
-void RealtimeMonitor::monitor_directory_inotify() {
-    int fd = inotify_init();
-    if (fd < 0) return;
-
-    int wd = inotify_add_watch(fd, watch_directory.c_str(),
-        IN_CREATE | IN_DELETE | IN_MODIFY | IN_MOVED_FROM | IN_MOVED_TO);
-    if (wd < 0) {
-        close(fd);
-        return;
-    }
-
-    char buffer[4096];
-    while (!stop_flag) {
-        fd_set fds;
-        struct timeval tv;
-        FD_ZERO(&fds);
-        FD_SET(fd, &fds);
-        tv.tv_sec = 1;
-        tv.tv_usec = 0;
-
-        int ready = select(fd + 1, &fds, NULL, NULL, &tv);
-        if (ready <= 0) continue;
-
-        int length = read(fd, buffer, sizeof(buffer));
-        if (length <= 0) continue;
-
-        int i = 0;
-        while (i < length) {
-            struct inotify_event* event = (struct inotify_event*)&buffer[i];
-            if (event->len > 0) {
-                std::string fullpath = watch_directory + "/" + event->name;
-                std::string event_type;
-
-                if (event->mask & IN_CREATE) event_type = "CREATED";
-                else if (event->mask & IN_DELETE) event_type = "DELETED";
-                else if (event->mask & IN_MODIFY) event_type = "MODIFIED";
-                else if (event->mask & IN_MOVED_FROM) event_type = "RENAMED_FROM";
-                else if (event->mask & IN_MOVED_TO) event_type = "RENAMED_TO";
-                else event_type = "UNKNOWN";
-
-                process_change(fullpath, event_type);
-            }
-            i += sizeof(struct inotify_event) + event->len;
-        }
-    }
-
-    inotify_rm_watch(fd, wd);
-    close(fd);
-}
-
 #endif
 
 void RealtimeMonitor::process_change(const std::string& filepath, const std::string& event_type) {
@@ -295,11 +229,6 @@ bool RealtimeMonitor::start_monitoring(const std::string& directory) {
         running = false;
         return false;
     }
-#else
-    if (pthread_create(&monitor_thread, NULL, monitor_thread_func, this) != 0) {
-        running = false;
-        return false;
-    }
 #endif
 
     return true;
@@ -320,8 +249,6 @@ bool RealtimeMonitor::stop_monitoring() {
         monitor_thread = NULL;
         stop_event = NULL;
     }
-#else
-    pthread_join(monitor_thread, NULL);
 #endif
 
     return true;
@@ -360,10 +287,6 @@ ClipboardProtector::ClipboardProtector(AppState& state)
     CRITICAL_SECTION* cs = new CRITICAL_SECTION;
     InitializeCriticalSection(cs);
     events_mutex = cs;
-#else
-    pthread_mutex_t* m = new pthread_mutex_t;
-    pthread_mutex_init(m, NULL);
-    events_mutex = m;
 #endif
 }
 
@@ -372,9 +295,6 @@ ClipboardProtector::~ClipboardProtector() {
 #ifdef _WIN32
     CRITICAL_SECTION* cs = (CRITICAL_SECTION*)events_mutex;
     if (cs) { DeleteCriticalSection(cs); delete cs; }
-#else
-    pthread_mutex_t* m = (pthread_mutex_t*)events_mutex;
-    if (m) { pthread_mutex_destroy(m); delete m; }
 #endif
     events_mutex = NULL;
 }
@@ -396,14 +316,10 @@ std::vector<ClipboardEvent> ClipboardProtector::get_recent_events() const {
     std::vector<ClipboardEvent> out;
 #ifdef _WIN32
     EnterCriticalSection((CRITICAL_SECTION*)events_mutex);
-#else
-    pthread_mutex_lock((pthread_mutex_t*)events_mutex);
 #endif
     out = recent_events;
 #ifdef _WIN32
     LeaveCriticalSection((CRITICAL_SECTION*)events_mutex);
-#else
-    pthread_mutex_unlock((pthread_mutex_t*)events_mutex);
 #endif
     return out;
 }
@@ -411,14 +327,10 @@ std::vector<ClipboardEvent> ClipboardProtector::get_recent_events() const {
 void ClipboardProtector::clear_events() {
 #ifdef _WIN32
     EnterCriticalSection((CRITICAL_SECTION*)events_mutex);
-#else
-    pthread_mutex_lock((pthread_mutex_t*)events_mutex);
 #endif
     recent_events.clear();
 #ifdef _WIN32
     LeaveCriticalSection((CRITICAL_SECTION*)events_mutex);
-#else
-    pthread_mutex_unlock((pthread_mutex_t*)events_mutex);
 #endif
 }
 
@@ -558,16 +470,12 @@ void ClipboardProtector::feed_text(const std::string& text) {
 
 #ifdef _WIN32
     EnterCriticalSection((CRITICAL_SECTION*)events_mutex);
-#else
-    pthread_mutex_lock((pthread_mutex_t*)events_mutex);
 #endif
     recent_events.push_back(ev);
     if (recent_events.size() > kClipboardEventCap)
         recent_events.erase(recent_events.begin());
 #ifdef _WIN32
     LeaveCriticalSection((CRITICAL_SECTION*)events_mutex);
-#else
-    pthread_mutex_unlock((pthread_mutex_t*)events_mutex);
 #endif
 
     if (event_callback)
@@ -638,114 +546,6 @@ bool ClipboardProtector::stop() {
         monitor_thread = NULL;
         stop_event = NULL;
     }
-    return true;
-}
-
-#else
-
-void* ClipboardProtector::clipboard_thread_func(void* param) {
-    ClipboardProtector* self = (ClipboardProtector*)param;
-    self->monitor_clipboard_x11();
-    return NULL;
-}
-
-/* Request the CLIPBOARD selection as UTF-8 text and poll for the converted
-   property for up to ~300 ms.  Read-only: we never write to the clipboard
-   and the requestor window is never mapped (nothing appears on screen). */
-static bool x11_read_selection(Display* dpy, Atom selection,
-                               Atom target, Window requestor, std::string& out) {
-    XConvertSelection(dpy, selection, target, selection, requestor, CurrentTime);
-    XFlush(dpy);
-
-    for (int i = 0; i < 15; i++) {
-        while (XPending(dpy)) {
-            XEvent ev;
-            XNextEvent(dpy, &ev);
-        }
-        unsigned char* data = NULL;
-        Atom type = None;
-        int fmt = 0;
-        unsigned long nitems = 0, bytes_after = 0;
-        if (XGetWindowProperty(dpy, requestor, selection, 0, 65536, False,
-                               AnyPropertyType, &type, &fmt, &nitems,
-                               &bytes_after, &data) == Success && data) {
-            if (fmt == 8 && nitems > 0)
-                out.assign((char*)data, (size_t)nitems);
-            XFree(data);
-            if (!out.empty()) {
-                XDeleteProperty(dpy, requestor, selection);
-                return true;
-            }
-        }
-        usleep(20000);
-    }
-    return false;
-}
-
-void ClipboardProtector::monitor_clipboard_x11() {
-    Display* dpy = XOpenDisplay(NULL);
-    if (!dpy) {
-        last_error_ = "Cannot open X display (is DISPLAY set?)";
-        return;
-    }
-
-    Atom clipboard = XInternAtom(dpy, "CLIPBOARD", False);
-    Atom utf8 = XInternAtom(dpy, "UTF8_STRING", False);
-
-    Window requestor = XCreateSimpleWindow(dpy, DefaultRootWindow(dpy),
-                                           0, 0, 1, 1, 0, 0, 0);
-
-    std::string last;
-    bool have_last = false;
-
-    while (!stop_flag) {
-        Window owner = XGetSelectionOwner(dpy, clipboard);
-        if (owner != None && requestor != None) {
-            std::string text;
-            if (x11_read_selection(dpy, clipboard, utf8, requestor, text) &&
-                (!have_last || text != last)) {
-                last = text;
-                have_last = true;
-                feed_text(last);
-            }
-        }
-        /* 500 ms cycle in 50 ms steps so stop() stays responsive */
-        for (int i = 0; i < 10 && !stop_flag; i++) usleep(50000);
-    }
-
-    if (requestor != None) XDestroyWindow(dpy, requestor);
-    XCloseDisplay(dpy);
-}
-
-bool ClipboardProtector::start() {
-    if (running) return false;
-    if (!app_state.clipboard_protector) {
-        last_error_ = "Clipboard protector is disabled (Settings -> Protection)";
-        return false;
-    }
-    /* pre-check: is an X display reachable? */
-    Display* probe = XOpenDisplay(NULL);
-    if (!probe) {
-        last_error_ = "Cannot open X display (is DISPLAY set?)";
-        return false;
-    }
-    XCloseDisplay(probe);
-
-    last_error_.clear();
-    running = true;
-    stop_flag = false;
-    if (pthread_create(&monitor_thread, NULL, clipboard_thread_func, this) != 0) {
-        running = false;
-        return false;
-    }
-    return true;
-}
-
-bool ClipboardProtector::stop() {
-    if (!running) return false;
-    running = false;
-    stop_flag = true;
-    pthread_join(monitor_thread, NULL);
     return true;
 }
 

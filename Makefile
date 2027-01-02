@@ -4,16 +4,13 @@
 # The CLI and the GUI are just two consumers of SentinelEngine, the same API.
 #
 # Targets:
-#   all / linux       - host build (Linux) -> sentinelxp
-#   linuxgui          - host GUI build -> sentinelxp-gui (FLTK bundled)
-#   tui               - host ncurses TUI -> sentinelxp-tui (host only)
+#   all               - Windows XP 32-bit GUI -> SentinelXP_gui_xp.exe (+ IAT patch)
 #   win32x86          - XP/2003 32-bit cross-build -> SentinelXP_xp.exe (+ IAT patch)
 #   win32x64          - XP x64/2003/2008 64-bit cross-build -> SentinelXP_xp64.exe
 #   win32x86gui       - XP 32-bit GUI -> SentinelXP_gui_xp.exe (+ IAT patch)
 #   win32x64gui       - XP x64 GUI -> SentinelXP_gui_xp64.exe
 #   fl                - no-op: sentinelxp.fl is now the source of truth for the
 #                       GUI design (the old --export-fl re-export was removed)
-#   test              - build + run the full unit-test suite (tests/Makefile)
 #   clean / rebuild
 #
 # Each architecture builds into its own directory (build/host, build/xp32,
@@ -50,10 +47,8 @@ endif
 
 WIN_LIBS = -lws2_32 -liphlpapi -ladvapi32 -lshell32 -lole32 -loleaut32 \
            -luuid -lshlwapi
-# Extra libraries for the GUI builds (FLTK 1.1 needs these on Windows; the
-# host GUI needs X11).
+# Extra libraries for the Windows GUI builds (FLTK 1.1 needs these).
 WIN_GUI_LIBS = $(WIN_LIBS) -lcomctl32 -lwinmm
-HOST_GUI_LIBS = -lX11 -lXext -lpthread
 
 # Header dependency tracking.  Without it, editing a header (e.g. adding an
 # AppState field) left stale objects behind and produced ODR-level crashes.
@@ -106,24 +101,10 @@ WRAP_FLAGS = -Wl,--wrap=GetThreadId \
              -Wl,--wrap=WakeConditionVariable \
              -Wl,--wrap=WakeAllConditionVariable
 
-.PHONY: all linux linuxgui tui fl win32x86 win32x64 win32x86gui win32x64gui \
-        test clean rebuild dirs _build _patch
+.PHONY: all fl win32x86 win32x64 win32x86gui win32x64gui \
+        clean rebuild dirs _build _patch
 
-all: linux
-
-linux:
-	@$(MAKE) --no-print-directory _build \
-		BUILD_DIR=build/host TARGET=sentinelxp LIBS="-lpthread -lX11" \
-		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE"
-
-# --- host GUI (Linux dev build; same code as the Windows GUIs) -------------
-linuxgui:
-	@$(MAKE) --no-print-directory _build \
-		BUILD_DIR=build/host TARGET=sentinelxp-gui \
-		WITH_FLTK=1 CLI_SRC= GUI_SOURCES="$(wildcard src/gui/*.cpp) $(GEN_CXX)" \
-		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE -I$(FLTK_DIR) -I$(FLTK_DIR)/src" \
-		LDFLAGS="$(LDFLAGS)" \
-		LIBS="$(HOST_GUI_LIBS)"
+all: win32x86gui
 
 # --- FLUID design file -------------------------------------------------------
 # sentinelxp.fl is now the SOURCE OF TRUTH for the GUI's appearance: the *gui
@@ -135,14 +116,6 @@ fl:
 	@echo "sentinelxp.fl is the source of truth for the GUI design."
 	@echo "Edit it with fluid, then run 'make win32x86gui' (or linuxgui) to rebuild."
 	@echo "The old --export-fl re-export was removed so it cannot overwrite the design."
-
-# --- host TUI (ncurses; host only - the XP console has no ncurses) ---------
-tui:
-	@$(MAKE) --no-print-directory _build \
-		BUILD_DIR=build/host TARGET=sentinelxp-tui \
-		CLI_SRC= TUI_SOURCES="$(wildcard src/tui/*.cpp)" \
-		CXXFLAGS="$(CXXFLAGS) -D_LARGEFILE64_SOURCE" \
-		LIBS="-lpthread -lX11 -lncurses"
 
 # --- Windows XP 32-bit -----------------------------------------------------
 win32x86:
@@ -234,9 +207,6 @@ $(BUILD_DIR)/fltk/%.o: $(FLTK_DIR)/src/%.cxx
 $(BUILD_DIR)/fltk/%.o: $(FLTK_DIR)/src/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -I$(FLTK_DIR) -I$(FLTK_DIR)/src -w -MMD -MP -c -o $@ $<
-
-test:
-	@$(MAKE) -C tests test
 
 clean:
 	rm -rf build sentinelxp SentinelXP_xp.exe SentinelXP_xp64.exe \

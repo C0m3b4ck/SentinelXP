@@ -11,18 +11,7 @@
 
 #ifdef _WIN32
 #include <tlhelp32.h>
-#else
-#include <unistd.h>
-#include <time.h>
-#include <sys/stat.h>
 #endif
-
-/* ------------------------------------------------------------------ */
-/* utilities                                                           */
-/* ------------------------------------------------------------------ */
-
-static const int kScanEntryCap = 20000;   /* POSIX snapshot entries per scan */
-static const int kScanDepthCap = 20;      /* guard against pathological trees */
 
 /* ------------------------------------------------------------------ */
 /* lifecycle                                                           */
@@ -35,8 +24,6 @@ SysDirMonitor::SysDirMonitor()
 #ifdef _WIN32
       , thread_(NULL), sweep_thread_(NULL), stop_event_(NULL),
         dir_handles_(), seen_processes_()
-#else
-      , thread_(0), stop_flag_(false), snapshot_(), baseline_ready_(false)
 #endif
       , mutex_(NULL), queue_(), callback_(NULL), callback_user_(NULL)
 {
@@ -44,10 +31,6 @@ SysDirMonitor::SysDirMonitor()
     CRITICAL_SECTION* cs = new CRITICAL_SECTION;
     InitializeCriticalSection(cs);
     mutex_ = cs;
-#else
-    pthread_mutex_t* m = new pthread_mutex_t;
-    pthread_mutex_init(m, NULL);
-    mutex_ = m;
 #endif
 }
 
@@ -56,9 +39,6 @@ SysDirMonitor::~SysDirMonitor() {
 #ifdef _WIN32
     CRITICAL_SECTION* cs = (CRITICAL_SECTION*)mutex_;
     if (cs) { DeleteCriticalSection(cs); delete cs; }
-#else
-    pthread_mutex_t* m = (pthread_mutex_t*)mutex_;
-    if (m) { pthread_mutex_destroy(m); delete m; }
 #endif
     mutex_ = NULL;
 }
@@ -66,16 +46,12 @@ SysDirMonitor::~SysDirMonitor() {
 void SysDirMonitor::lock() const {
 #ifdef _WIN32
     if (mutex_) EnterCriticalSection((CRITICAL_SECTION*)mutex_);
-#else
-    if (mutex_) pthread_mutex_lock((pthread_mutex_t*)mutex_);
 #endif
 }
 
 void SysDirMonitor::unlock() const {
 #ifdef _WIN32
     if (mutex_) LeaveCriticalSection((CRITICAL_SECTION*)mutex_);
-#else
-    if (mutex_) pthread_mutex_unlock((pthread_mutex_t*)mutex_);
 #endif
 }
 
@@ -98,12 +74,6 @@ std::vector<std::string> SysDirMonitor::default_system_dirs() {
     std::string pf = Platform::expand_env("%ProgramFiles%");
     if (pf != "%ProgramFiles%" && !pf.empty())
         candidates.push_back(pf);
-#else
-    candidates.push_back("/usr/bin");
-    candidates.push_back("/bin");
-    candidates.push_back("/sbin");
-    candidates.push_back("/usr/sbin");
-    candidates.push_back("/usr/lib");
 #endif
 
     std::vector<std::string> out;
@@ -183,16 +153,6 @@ bool SysDirMonitor::start(const SysDirMonitorConfig& cfg) {
      * watched directories are quiet and the RDCW reads block. */
     sweep_thread_ = CreateThread(NULL, 0, sweep_thread_func, this, 0, NULL);
     if (!sweep_thread_) sweep_thread_ = NULL;   /* best effort */
-#else
-    stop_flag_ = false;
-    snapshot_.clear();
-    baseline_ready_ = false;
-
-    if (pthread_create(&thread_, NULL, thread_func, this) != 0) {
-        running_ = false;
-        watch_dirs_.clear();
-        return false;
-    }
 #endif
 
     return true;
@@ -223,11 +183,6 @@ void SysDirMonitor::stop() {
     }
     if (stop_event_) { CloseHandle(stop_event_); stop_event_ = NULL; }
     seen_processes_.clear();
-#else
-    stop_flag_ = true;
-    pthread_join(thread_, NULL);
-    snapshot_.clear();
-    baseline_ready_ = false;
 #endif
 
     lock();
@@ -259,14 +214,6 @@ DWORD WINAPI SysDirMonitor::sweep_thread_func(LPVOID param) {
         self->sweep_processes_windows();
     }
     return 0;
-}
-
-#else
-
-void* SysDirMonitor::thread_func(void* param) {
-    SysDirMonitor* self = (SysDirMonitor*)param;
-    self->monitor_posix();
-    return NULL;
 }
 
 #endif
@@ -607,95 +554,3 @@ void SysDirMonitor::sweep_processes_windows() {
 }
 
 #endif /* _WIN32 */
-
-/* ------------------------------------------------------------------ */
-/* POSIX branch: recursive polling snapshot                            */
-/* ------------------------------------------------------------------ */
-
-#ifndef _WIN32
-
-bool SysDirMonitor::is_dir_nofollow(const std::string& path) const {
-    struct stat st;
-    /* lstat: symlinked directories are treated as files so that cyclic or
-     * outward-pointing links cannot cause infinite/inflated recursion. */
-    if (lstat(path.c_str(), &st) != 0) return false;
-    return S_ISDIR(st.st_mode);
-}
-
-void SysDirMonitor::scan_dir(const std::string& dir, std::vector<std::string>& out,
-                             int& budget, int depth) {
-    if (budget <= 0) return;
-    if (depth > kScanDepthCap) return;
-
-    std::vector<std::string> items = Platform::list_dir(dir);
-    std::vector<std::string> subdirs;
-
-    for (size_t i = 0; i < items.size() && budget > 0; i++) {
-        if (is_dir_nofollow(items[i]))
-            subdirs.push_back(items[i]);
-        else {
-            out.push_back(items[i]);
-            budget--;
-        }
-    }
-
-    /* Visit subdirectories in a stable order. */
-    std::sort(subdirs.begin(), subdirs.end());
-    for (size_t i = 0; i < subdirs.size(); i++) {
-        if (budget <= 0) break;
-        scan_dir(subdirs[i], out, budget, depth + 1);
-    }
-}
-
-void SysDirMonitor::monitor_posix() {
-    while (running_ && !stop_flag_) {
-        std::vector<std::string> files;
-        if (!watch_dirs_.empty()) {
-            int per_dir = kScanEntryCap / (int)watch_dirs_.size();
-            if (per_dir < 64) per_dir = 64;
-            for (size_t i = 0; i < watch_dirs_.size(); i++) {
-                int budget = per_dir;
-                scan_dir(watch_dirs_[i], files, budget, 0);
-            }
-        }
-        while ((int)files.size() > kScanEntryCap) files.pop_back();
-
-        std::map<std::string, std::pair<long long, long long> > current;
-        for (size_t i = 0; i < files.size(); i++) {
-            long long size = Platform::file_size(files[i]);
-            long long mtime = Platform::file_mtime(files[i]);
-            current[files[i]] = std::make_pair(size, mtime);
-        }
-
-        if (baseline_ready_) {
-            /* New files. */
-            std::map<std::string, std::pair<long long, long long> >::iterator it;
-            for (it = current.begin(); it != current.end(); ++it) {
-                if (snapshot_.find(it->first) == snapshot_.end())
-                    handle_new_file(it->first);
-            }
-            /* Deleted / modified. */
-            for (it = snapshot_.begin(); it != snapshot_.end(); ++it) {
-                std::map<std::string, std::pair<long long, long long> >::iterator cur =
-                    current.find(it->first);
-                if (cur == current.end())
-                    handle_deleted_file(it->first);
-                else if (cur->second.first != it->second.first ||
-                         cur->second.second != it->second.second)
-                    handle_modified_file(it->first);
-            }
-        }
-
-        snapshot_ = current;
-        baseline_ready_ = true;
-
-        int ms = cfg_.poll_interval_ms;
-        if (ms < 10) ms = 10;
-        struct timespec ts;
-        ts.tv_sec = ms / 1000;
-        ts.tv_nsec = (long)((ms % 1000) * 1000000L);
-        nanosleep(&ts, NULL);
-    }
-}
-
-#endif /* !_WIN32 */

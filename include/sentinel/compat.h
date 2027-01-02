@@ -257,15 +257,8 @@ inline DWORD compat_GetTcpTable(PMIB_TCPTABLE pTcpTable, PDWORD pdwSize, BOOL bO
     return result;
 }
 
-#else
 
-#include <sys/stat.h>
-#include <unistd.h>
 
-inline size_t compat_GetFileSize(const char* filepath) {
-    struct stat st;
-    if (stat(filepath, &st) != 0) return 0;
-    return (size_t)st.st_size;
 }
 
 #endif

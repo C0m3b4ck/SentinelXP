@@ -402,15 +402,6 @@ ApplyResult HardeningSurvey::apply(const HardeningReport& report,
         }
     }
     if (hSCM) CloseServiceHandle(hSCM);
-#else
-    for (size_t i = 0; i < report.services.size(); i++) {
-        const ServiceRecommendation& rec = report.services[i];
-        if (!rec.disable || rec.is_critical) continue;
-        result.failures++;
-        result.errors.push_back(
-            "service control is not supported on this platform: '" +
-            rec.service_name + "'");
-    }
 #endif
 
     if (fortifier) {
@@ -485,8 +476,6 @@ std::vector<LocalServiceState> HardeningSurvey::survey_mapped_services() const {
         out.push_back(st);
     }
     CloseServiceHandle(hSCM);
-#else
-    (void)names; (void)displays;   /* available only on Windows */
 #endif
 
     return out;

@@ -12,12 +12,6 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
-#else
-#include <sys/stat.h>
-#include <sys/types.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <errno.h>
 #endif
 
 /*
@@ -58,8 +52,6 @@ std::string QuarantineManager::quarantine_dir() const {
         d = std::string(temp) + "SentinelXP_Quarantine";
     else
         d = "SentinelXP_Quarantine";
-#else
-    d = "/var/lib/sentinelxp/quarantine";
 #endif
     Platform::make_dir(d);
     return d;
@@ -89,43 +81,6 @@ std::string safe_component(const std::string& name) {
     return out;
 }
 
-#ifndef _WIN32
-/* Exclusive create + copy.  Returns false if the destination already exists
-   (or on any I/O error) and never truncates an existing file. */
-bool copy_no_clobber(const std::string& from, const std::string& to) {
-    int in = open(from.c_str(), O_RDONLY);
-    if (in < 0) return false;
-    int out = open(to.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
-    if (out < 0) { close(in); return false; }
-
-    char buf[65536];
-    bool ok = true;
-    for (;;) {
-        ssize_t n = read(in, buf, sizeof(buf));
-        if (n == 0) break;
-        if (n < 0) {
-            if (errno == EINTR) continue;
-            ok = false;
-            break;
-        }
-        ssize_t written = 0;
-        while (written < n) {
-            ssize_t w = write(out, buf + written, (size_t)(n - written));
-            if (w < 0) {
-                if (errno == EINTR) continue;
-                ok = false;
-                break;
-            }
-            written += w;
-        }
-        if (!ok) break;
-    }
-    if (close(out) != 0) ok = false;
-    close(in);
-    if (!ok) unlink(to.c_str());
-    return ok;
-}
-#endif
 
 /* Replace '|' and line breaks so a single index line can never be split or
    turned into extra records by a crafted threat name. */
@@ -163,21 +118,6 @@ bool QuarantineManager::move_file(const std::string& from, const std::string& to
     if (!CopyFileA(from.c_str(), to.c_str(), TRUE)) return false;
     if (!DeleteFileA(from.c_str())) {
         DeleteFileA(to.c_str());
-        return false;
-    }
-    return true;
-#else
-    /* A hard link is atomic and fails if the destination exists.  When the
-       source and the quarantine dir are on different filesystems, fall back
-       to an exclusive copy. */
-    if (link(from.c_str(), to.c_str()) == 0) {
-        if (unlink(from.c_str()) == 0) return true;
-        unlink(to.c_str());
-        return false;
-    }
-    if (!copy_no_clobber(from, to)) return false;
-    if (unlink(from.c_str()) != 0) {
-        unlink(to.c_str());
         return false;
     }
     return true;

@@ -13,11 +13,6 @@
 #include <direct.h>
 #include <io.h>
 #include <shlobj.h>
-#else
-#include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <pwd.h>
 #endif
 
 Scanner::Scanner(AppState& state, HashDatabase& db)
@@ -41,12 +36,6 @@ std::vector<std::string> Scanner::get_system_directories() const {
     char appdata[MAX_PATH];
     if (compat_SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, appdata) == S_OK)
         dirs.push_back(std::string(appdata));
-#else
-    dirs.push_back("/usr");
-    dirs.push_back("/etc");
-    dirs.push_back("/var");
-    const char* home = getenv("HOME");
-    if (home) dirs.push_back(std::string(home) + "/.config");
 #endif
     return dirs;
 }
@@ -71,13 +60,6 @@ std::vector<std::string> Scanner::get_quick_scan_paths() const {
     char downloads[MAX_PATH];
     if (compat_SHGetFolderPathA(NULL, CSIDL_INTERNET_CACHE, NULL, 0, downloads) == S_OK)
         paths.push_back(std::string(downloads));
-#else
-    paths.push_back("/tmp");
-    const char* home = getenv("HOME");
-    if (home) {
-        paths.push_back(std::string(home) + "/Downloads");
-        paths.push_back(std::string(home) + "/Desktop");
-    }
 #endif
     return paths;
 }
@@ -269,37 +251,6 @@ void Scanner::scan_directory_win32(const std::string& path, bool recursive) {
 
 void Scanner::scan_directory(const std::string& path, bool recursive) {
     scan_directory_win32(path, recursive);
-}
-#else
-void Scanner::scan_directory_posix(const std::string& path, bool recursive) {
-    DIR* dir = opendir(path.c_str());
-    if (!dir) return;
-
-    struct dirent* entry;
-    while ((entry = readdir(dir)) != NULL) {
-        if (app_state.scan_cancelled) break;
-
-        std::string name = entry->d_name;
-        if (name == "." || name == "..") continue;
-
-        std::string fullpath = path + "/" + name;
-
-        struct stat st;
-        if (stat(fullpath.c_str(), &st) != 0) continue;
-
-        if (S_ISDIR(st.st_mode)) {
-            if (recursive && name[0] != '.') {
-                scan_directory_posix(fullpath, recursive);
-            }
-        } else if (S_ISREG(st.st_mode)) {
-            process_file(fullpath);
-        }
-    }
-    closedir(dir);
-}
-
-void Scanner::scan_directory(const std::string& path, bool recursive) {
-    scan_directory_posix(path, recursive);
 }
 #endif
 

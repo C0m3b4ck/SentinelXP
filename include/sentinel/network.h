@@ -7,8 +7,6 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
-#include <pthread.h>
 #endif
 
 struct BlacklistEntry {
@@ -102,12 +100,6 @@ private:
     HANDLE stop_event;
     static DWORD WINAPI network_thread_func(LPVOID param);
     void monitor_connections();
-#else
-    pthread_t monitor_thread;
-    static void* network_thread_func(void* param);
-    void monitor_connections_posix();
-    std::vector<ConnectionInfo> read_connections_posix();
-    void resolve_process_names(std::vector<ConnectionInfo>& conns);
 #endif
     bool stop_flag;
 };
@@ -183,12 +175,6 @@ private:
     void* capture_sock_;        /* SOCKET on Windows; opened in start_capture */
     static DWORD WINAPI capture_thread_func(LPVOID param);
     void capture_loop();
-#else
-    pthread_t capture_thread;
-    int capture_fd_;            /* opened in start_capture, read by the loop */
-    static void* capture_thread_func(void* param);
-    void capture_loop();
-    bool stop_flag;
 #endif
 };
 

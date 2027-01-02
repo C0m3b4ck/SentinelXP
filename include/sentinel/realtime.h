@@ -11,8 +11,6 @@ class NetworkMonitor;
 
 #ifdef _WIN32
 #include <windows.h>
-#else
-#include <pthread.h>
 #endif
 
 struct FileChangeEvent {
@@ -51,11 +49,6 @@ private:
     static DWORD WINAPI monitor_thread_func(LPVOID param);
     void monitor_directory_win32();
     void monitor_directory_polling();
-#else
-    pthread_t monitor_thread;
-    std::string watch_directory;
-    static void* monitor_thread_func(void* param);
-    void monitor_directory_inotify();
 #endif
 
     bool stop_flag;
@@ -127,10 +120,6 @@ private:
     HANDLE stop_event;
     static DWORD WINAPI clipboard_thread_func(LPVOID param);
     void monitor_clipboard();
-#else
-    pthread_t monitor_thread;
-    static void* clipboard_thread_func(void* param);
-    void monitor_clipboard_x11();
 #endif
     bool stop_flag;
 };

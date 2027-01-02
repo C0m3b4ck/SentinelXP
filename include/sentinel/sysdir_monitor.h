@@ -7,8 +7,6 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
-#include <pthread.h>
 #endif
 
 /*
@@ -25,11 +23,8 @@
  * take_events().  A callback can be installed; it runs on the monitor thread,
  * never while the queue lock is held.
  *
- * There are two runtime branches:
- *   - Windows: ReadDirectoryChangesW per watched dir plus a periodic
- *     Toolhelp32 process sweep (best-effort, XP-safe APIs only).
- *   - POSIX:   a recursive polling snapshot loop, used by the host unit
- *     tests.  No process sweep on POSIX.
+ * Windows: ReadDirectoryChangesW per watched dir plus a periodic Toolhelp32
+ * process sweep (best-effort, XP-safe APIs only).
  */
 
 struct SysDirEvent {
@@ -96,9 +91,6 @@ private:
     void monitor_windows();
     static DWORD WINAPI thread_func(LPVOID param);
     static DWORD WINAPI sweep_thread_func(LPVOID param);
-#else
-    void monitor_posix();
-    static void* thread_func(void* param);
 #endif
 
     SysDirMonitorConfig cfg_;
@@ -110,11 +102,6 @@ private:
     HANDLE stop_event_;
     std::vector<HANDLE> dir_handles_;
     std::map<std::string, std::string> seen_processes_;  /* exe path -> name (rate limit) */
-#else
-    pthread_t thread_;
-    volatile bool stop_flag_;
-    std::map<std::string, std::pair<long long, long long> > snapshot_;  /* path -> size/mtime */
-    bool baseline_ready_;
 #endif
     void* mutex_;              /* opaque native lock (CRITICAL_SECTION / pthread_mutex) */
     std::vector<SysDirEvent> queue_;

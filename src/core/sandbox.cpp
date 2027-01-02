@@ -18,14 +18,6 @@
 #ifndef JOB_OBJECT_LIMIT_PROCESS_MEMORY
 #define JOB_OBJECT_LIMIT_PROCESS_MEMORY 0x00000100
 #endif
-#else
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <sys/time.h>
-#include <sys/wait.h>
-#include <signal.h>
-#include <unistd.h>
-#include <time.h>
 #endif
 
 /*
@@ -46,21 +38,8 @@ static const int    MAX_REG_DEPTH = 4;
 static unsigned long sb_now_ms() {
 #ifdef _WIN32
     return (unsigned long)GetTickCount();
-#else
-    struct timeval tv;
-    if (gettimeofday(&tv, NULL) != 0) return 0;
-    return (unsigned long)((long long)tv.tv_sec * 1000LL + (long long)tv.tv_usec / 1000LL);
 #endif
 }
-
-#ifndef _WIN32
-static void sb_sleep_ms(unsigned long ms) {
-    struct timespec ts;
-    ts.tv_sec = (time_t)(ms / 1000);
-    ts.tv_nsec = (long)((ms % 1000) * 1000000L);
-    nanosleep(&ts, NULL);
-}
-#endif
 
 static bool is_executable_path(const std::string& path) {
     std::string e = Platform::extension(path);   /* already lowercase */
@@ -113,8 +92,6 @@ static void sb_remove_tree(const std::string& path, const std::string& root,
         }
 #ifdef _WIN32
         RemoveDirectoryA(path.c_str());
-#else
-        rmdir(path.c_str());
 #endif
         return;
     }
@@ -144,24 +121,6 @@ static std::vector<std::string> snapshot_processes() {
         } while (Process32Next(h, &pe));
     }
     CloseHandle(h);
-#else
-    std::vector<std::string> entries = Platform::list_dir("/proc");
-    for (size_t i = 0; i < entries.size() && out.size() < MAX_SNAPSHOT_ENTRIES; i++) {
-        std::string name = Platform::basename(entries[i]);
-        if (name.empty() || name[0] < '0' || name[0] > '9') continue;
-        std::string comm = Platform::join(entries[i], "comm");
-        FILE* f = fopen(comm.c_str(), "r");
-        if (!f) continue;
-        char buf[256];
-        if (fgets(buf, (int)sizeof(buf), f)) {
-            std::string s(buf);
-            while (!s.empty() && (s[s.size() - 1] == '\n' || s[s.size() - 1] == '\r' ||
-                                  s[s.size() - 1] == ' '))
-                s.erase(s.size() - 1);
-            if (!s.empty()) out.push_back(s);
-        }
-        fclose(f);
-    }
 #endif
     return out;
 }
@@ -245,9 +204,6 @@ bool Sandbox::is_supported() const {
 #ifdef _WIN32
     /* Job objects + CreateProcess(CREATE_SUSPENDED) require an NT kernel. */
     return Platform::os().is_nt;
-#else
-    /* POSIX: fork/exec is assumed available. */
-    return true;
 #endif
 }
 
@@ -434,11 +390,6 @@ SandboxReport Sandbox::run(const std::string& filepath, int timeout_ms) {
             sb_remove_tree(work, base_dir_, 0, budget);
             return r;
         }
-
-#ifndef _WIN32
-        /* Make the copy runnable; copy_file only copies contents. */
-        chmod(target_copy.c_str(), 0755);
-#endif
     }
 
     /* Build the watch-dir list: sandbox base + temp dir + user dirs. */
@@ -527,46 +478,6 @@ SandboxReport Sandbox::run(const std::string& filepath, int timeout_ms) {
         if (job) CloseHandle(job);
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
-#else
-        pid_t pid = fork();
-        if (pid < 0) {
-            r.error = "fork failed";
-            r.verdict = "error";
-            SandboxEvent e; e.type = "error"; e.path = filepath; e.detail = r.error;
-            r.events.push_back(e);
-            return r;
-        } else if (pid == 0) {
-            /* child: work only inside the sandbox dir, then exec the copy */
-            if (chdir(work.c_str()) != 0) _exit(127);
-            execl(target_copy.c_str(), Platform::basename(target_copy).c_str(), (char*)NULL);
-            _exit(127);
-        } else {
-            r.executed = true;
-            int status = 0;
-            bool finished = false;
-            bool timed_out = false;
-            for (;;) {
-                pid_t w = waitpid(pid, &status, WNOHANG);
-                if (w == pid) { finished = true; break; }
-                if (w < 0) { finished = true; break; }
-                if (tmo > 0 && sb_now_ms() - start >= (unsigned long)tmo) { timed_out = true; break; }
-                sb_sleep_ms(5);
-            }
-
-            if (timed_out) {
-                kill(pid, SIGKILL);
-                waitpid(pid, &status, 0);
-                r.timed_out = true;
-                r.exit_code = -1;
-                SandboxEvent e; e.type = "error"; e.path = filepath; e.detail = "timed out";
-                r.events.push_back(e);
-            } else if (finished) {
-                if (WIFEXITED(status)) r.exit_code = WEXITSTATUS(status);
-                else if (WIFSIGNALED(status)) r.exit_code = 128 + WTERMSIG(status);
-                else r.exit_code = -1;
-            }
-            r.duration_ms = sb_now_ms() - start;
-        }
 #endif
     }
 

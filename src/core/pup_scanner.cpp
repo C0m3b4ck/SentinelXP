@@ -7,9 +7,6 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
-#include <sys/stat.h>
-#include <unistd.h>
 #endif
 
 /* =====================================================================
@@ -514,14 +511,6 @@ PupScanReport PupScanner::scan() const {
             startup_dirs.push_back(user_startup);
         if (!all_user_startup.empty() && Platform::is_dir(all_user_startup))
             startup_dirs.push_back(all_user_startup);
-#else
-        std::string home = Platform::home_dir();
-        if (!home.empty()) {
-            std::string d1 = Platform::join(home, ".config/autostart");
-            std::string d2 = Platform::join(home, ".local/share/autostart");
-            if (Platform::is_dir(d1)) startup_dirs.push_back(d1);
-            if (Platform::is_dir(d2)) startup_dirs.push_back(d2);
-        }
 #endif
         for (size_t i = 0; i < startup_dirs.size(); i++) {
             if (Platform::is_dir(startup_dirs[i])) {

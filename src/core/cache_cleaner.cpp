@@ -210,15 +210,6 @@ CacheCleanReport CacheCleaner::run_scan(bool do_delete) const {
                 "%USERPROFILE%\\Local Settings\\Temporary Internet Files");
         }
         add_root(roots, ie_cache, "ie_cache", false, false);
-#else
-        const char* xdg = getenv("XDG_CACHE_HOME");
-        std::string ie_cache;
-        if (xdg && xdg[0] != '\0') {
-            ie_cache = std::string(xdg);
-        } else {
-            ie_cache = Platform::join(Platform::home_dir(), ".cache");
-        }
-        add_root(roots, ie_cache, "ie_cache", false, false);
 #endif
     }
 

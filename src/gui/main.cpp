@@ -201,15 +201,6 @@ static DWORD WINAPI gui_job_thunk(LPVOID p) {
     InterlockedExchange(&j->done, 1);
     return 0;
 }
-#else
-#include <pthread.h>
-static void* gui_job_thunk(void* p) {
-    GuiJob* j = (GuiJob*)p;
-    j->fn(j->arg);
-    __sync_synchronize();
-    j->done = 1;
-    return 0;
-}
 #endif
 
 bool gui_job_busy() { return g_job.active; }
@@ -230,13 +221,6 @@ bool gui_job_run(const char* name, GuiJobFn fn, void* arg,
     HANDLE h = CreateThread(0, 0, gui_job_thunk, &g_job, 0, 0);
     if (!h) { g_job.active = false; return false; }
     CloseHandle(h);
-#else
-    pthread_t t;
-    if (pthread_create(&t, 0, gui_job_thunk, &g_job) != 0) {
-        g_job.active = false;
-        return false;
-    }
-    pthread_detach(t);
 #endif
     gui_set_status(std::string("Working: ") + name + " ...");
     return true;

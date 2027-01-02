@@ -50,10 +50,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#ifndef _WIN32
-#include <unistd.h>
-#endif
-
 /* ---------------------------------------------------------------------
  * small helpers
  * --------------------------------------------------------------------- */
@@ -744,16 +740,6 @@ static int cmd_sysdir(SentinelEngine& e, const std::vector<std::string>& args) {
                     args[1].c_str(), secs);
 #ifdef _WIN32
         ::Sleep((DWORD)(secs * 1000));
-#else
-        {
-            long long target_us = secs * 1000000LL;
-            long long waited = 0;
-            while (waited < target_us) {
-                long long step = (target_us - waited < 200000LL) ? (target_us - waited) : 200000LL;
-                ::usleep((useconds_t)step);
-                waited += step;
-            }
-        }
 #endif
         std::vector<SysDirEvent> events = e.sysdir_monitor().take_events();
         e.sysdir_monitor().stop();

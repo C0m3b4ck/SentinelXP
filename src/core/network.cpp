@@ -17,17 +17,6 @@
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "iphlpapi.lib")
 #endif
-#else
-#include <pthread.h>
-#include <unistd.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-#include <net/if.h>
-#include <net/ethernet.h>
-#include <linux/if_packet.h>
-#include <dirent.h>
-#include <errno.h>
 #endif
 
 static std::string get_timestamp() {
@@ -36,15 +25,6 @@ static std::string get_timestamp() {
     struct tm* t = localtime(&now);
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", t);
     return std::string(buf);
-}
-
-static bool read_file_contents(const std::string& path, std::string& out) {
-    std::ifstream f(path.c_str());
-    if (!f.is_open()) return false;
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    out = ss.str();
-    return true;
 }
 
 static int hex_digit(char c) {
@@ -62,8 +42,6 @@ NetworkMonitor::NetworkMonitor(AppState& state)
     : app_state(state), running(false), event_callback(NULL), callback_user_data(NULL)
 #ifdef _WIN32
     , monitor_thread(NULL), stop_event(NULL)
-#else
-    , stop_flag(false)
 #endif
 {
 }
@@ -127,104 +105,6 @@ void NetworkMonitor::monitor_connections() {
     }
 }
 
-#else
-
-void* NetworkMonitor::network_thread_func(void* param) {
-    NetworkMonitor* self = (NetworkMonitor*)param;
-    self->monitor_connections_posix();
-    return NULL;
-}
-
-void NetworkMonitor::monitor_connections_posix() {
-    while (!stop_flag) {
-        std::vector<ConnectionInfo> conns = read_connections_posix();
-        if (event_callback) {
-            for (size_t i = 0; i < conns.size(); i++) {
-                if (stop_flag) break;
-                if (is_connection_suspicious(conns[i]))
-                    event_callback(conns[i], callback_user_data);
-            }
-        }
-        /* 2 s between cycles, in 100 ms steps so stop() stays responsive */
-        for (int i = 0; i < 20 && !stop_flag; i++) usleep(100000);
-    }
-}
-
-/* Map every live socket inode to its owning process (best effort: only
-   processes we are allowed to inspect appear). */
-void NetworkMonitor::resolve_process_names(std::vector<ConnectionInfo>& conns) {
-    std::map<unsigned long, unsigned long> inode_to_pid;
-    std::map<unsigned long, std::string> pid_to_name;
-
-    DIR* proc = opendir("/proc");
-    if (!proc) return;
-
-    struct dirent* de;
-    while ((de = readdir(proc)) != NULL) {
-        bool numeric = de->d_name[0] != '\0';
-        for (const char* p = de->d_name; *p; p++)
-            if (*p < '0' || *p > '9') { numeric = false; break; }
-        if (!numeric) continue;
-
-        unsigned long pid = strtoul(de->d_name, NULL, 10);
-        std::string fdpath = std::string("/proc/") + de->d_name + "/fd";
-        DIR* fddir = opendir(fdpath.c_str());
-        if (fddir) {
-            struct dirent* fd;
-            while ((fd = readdir(fddir)) != NULL) {
-                if (fd->d_name[0] == '.') continue;
-                char link[512];
-                std::string lpath = fdpath + "/" + fd->d_name;
-                ssize_t n = readlink(lpath.c_str(), link, sizeof(link) - 1);
-                if (n <= 0) continue;
-                link[n] = '\0';
-                std::string l(link);
-                if (l.compare(0, 7, "socket:") != 0) continue;
-                size_t lb = l.find('[');
-                size_t le = l.find(']');
-                if (lb == std::string::npos || le == std::string::npos || le <= lb + 1)
-                    continue;
-                unsigned long inode =
-                    strtoul(l.substr(lb + 1, le - lb - 1).c_str(), NULL, 10);
-                inode_to_pid[inode] = pid;
-            }
-            closedir(fddir);
-        }
-
-        std::ifstream cf((std::string("/proc/") + de->d_name + "/comm").c_str());
-        if (cf.is_open()) {
-            std::string name;
-            std::getline(cf, name);
-            pid_to_name[pid] = name;
-        }
-    }
-    closedir(proc);
-
-    for (size_t i = 0; i < conns.size(); i++) {
-        if (conns[i].socket_inode == 0) continue;
-        std::map<unsigned long, unsigned long>::iterator it =
-            inode_to_pid.find(conns[i].socket_inode);
-        if (it != inode_to_pid.end()) {
-            conns[i].pid = it->second;
-            std::map<unsigned long, std::string>::iterator jt =
-                pid_to_name.find(it->second);
-            conns[i].process_name = (jt != pid_to_name.end()) ? jt->second : "";
-        }
-    }
-}
-
-std::vector<ConnectionInfo> NetworkMonitor::read_connections_posix() {
-    std::vector<ConnectionInfo> conns;
-    std::string content;
-    if (read_file_contents("/proc/net/tcp", content))
-        parse_proc_net_tcp(content, false, conns);
-    content.clear();
-    if (read_file_contents("/proc/net/tcp6", content))
-        parse_proc_net_tcp(content, true, conns);
-    resolve_process_names(conns);
-    return conns;
-}
-
 #endif
 
 bool NetworkMonitor::start() {
@@ -238,8 +118,6 @@ bool NetworkMonitor::start() {
     stop_event = CreateEvent(NULL, TRUE, FALSE, NULL);
     monitor_thread = CreateThread(NULL, 0, network_thread_func, this, 0, NULL);
     return monitor_thread != NULL;
-#else
-    return pthread_create(&monitor_thread, NULL, network_thread_func, this) == 0;
 #endif
 }
 
@@ -258,8 +136,6 @@ bool NetworkMonitor::stop() {
         stop_event = NULL;
     }
     WSACleanup();
-#else
-    pthread_join(monitor_thread, NULL);
 #endif
 
     return true;
@@ -304,8 +180,6 @@ std::vector<ConnectionInfo> NetworkMonitor::get_connections() {
         }
     }
     if (pTcpTable) free(pTcpTable);
-#else
-    conns = read_connections_posix();
 #endif
 
     return conns;
@@ -552,9 +426,6 @@ bool NetworkMonitor::parse_tcp_endpoint(const std::string& hex_field,
         snprintf(buf, sizeof(buf), "%u.%u.%u.%u",
                  bytes[0], bytes[1], bytes[2], bytes[3]);
     }
-#else
-    if (!inet_ntop(ipv6 ? AF_INET6 : AF_INET, bytes, buf, sizeof(buf)))
-        return false;
 #endif
     ip = buf;
     return true;
@@ -624,18 +495,12 @@ PacketInspector::PacketInspector(AppState& state)
       max_packets_(5000), net_(NULL), use_ethernet_(false)
 #ifdef _WIN32
     , capture_sock_(NULL)
-#else
-    , capture_fd_(-1)
 #endif
 {
 #ifdef _WIN32
     CRITICAL_SECTION* cs = new CRITICAL_SECTION;
     InitializeCriticalSection(cs);
     packets_mutex = cs;
-#else
-    pthread_mutex_t* m = new pthread_mutex_t;
-    pthread_mutex_init(m, NULL);
-    packets_mutex = m;
 #endif
 }
 
@@ -644,9 +509,6 @@ PacketInspector::~PacketInspector() {
 #ifdef _WIN32
     CRITICAL_SECTION* cs = (CRITICAL_SECTION*)packets_mutex;
     if (cs) { DeleteCriticalSection(cs); delete cs; }
-#else
-    pthread_mutex_t* m = (pthread_mutex_t*)packets_mutex;
-    if (m) { pthread_mutex_destroy(m); delete m; }
 #endif
     packets_mutex = NULL;
 }
@@ -654,16 +516,12 @@ PacketInspector::~PacketInspector() {
 void PacketInspector::push_packet(const PacketInfo& p) {
 #ifdef _WIN32
     EnterCriticalSection((CRITICAL_SECTION*)packets_mutex);
-#else
-    pthread_mutex_lock((pthread_mutex_t*)packets_mutex);
 #endif
     if ((int)captured_packets.size() >= max_packets_)
         captured_packets.erase(captured_packets.begin());
     captured_packets.push_back(p);
 #ifdef _WIN32
     LeaveCriticalSection((CRITICAL_SECTION*)packets_mutex);
-#else
-    pthread_mutex_unlock((pthread_mutex_t*)packets_mutex);
 #endif
 }
 
@@ -762,112 +620,6 @@ bool PacketInspector::stop_capture() {
     return true;
 }
 
-#else
-
-void* PacketInspector::capture_thread_func(void* param) {
-    PacketInspector* self = (PacketInspector*)param;
-    self->capture_loop();
-    return NULL;
-}
-
-void PacketInspector::capture_loop() {
-    /* The raw socket is opened and validated in start_capture() so that
-       privilege failures reach the caller; this loop only reads. */
-    int fd = capture_fd_;
-    if (fd < 0) {
-        capturing = false;
-        return;
-    }
-
-    unsigned char buf[65536];
-    while (capturing && !stop_flag) {
-        ssize_t n = recv(fd, buf, sizeof(buf), 0);
-        if (n <= 0) {
-            if (n < 0 && errno == EINTR) continue;
-            if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) break;
-            continue;   /* receive timeout */
-        }
-        PacketInfo p;
-        bool ok = use_ethernet_
-            ? parse_ethernet_frame(buf, (int)n, p)
-            : parse_ip_packet(buf, (int)n, p);
-        if (ok) {
-            p.timestamp = get_timestamp();
-            flag_packet(p, net_, app_state.enable_blacklist);
-            push_packet(p);
-        }
-    }
-    close(fd);
-    capture_fd_ = -1;
-}
-
-bool PacketInspector::start_capture(const std::string& interface_name) {
-    if (capturing) return false;
-    if (!app_state.packet_inspector) {
-        last_error_ = "Packet inspector is disabled (Settings -> Network)";
-        return false;
-    }
-    last_error_.clear();
-    interface_ = interface_name;
-
-    /* Open and validate the raw socket here so permission failures are
-       reported to the caller instead of dying silently in the thread. */
-    int fd = -1;
-    use_ethernet_ = false;
-    if (!interface_.empty()) {
-        fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
-        if (fd >= 0) {
-            struct sockaddr_ll sa;
-            memset(&sa, 0, sizeof(sa));
-            sa.sll_family = AF_PACKET;
-            sa.sll_protocol = htons(ETH_P_ALL);
-            sa.sll_ifindex = (int)if_nametoindex(interface_.c_str());
-            if (sa.sll_ifindex == 0 ||
-                bind(fd, (struct sockaddr*)&sa, sizeof(sa)) < 0) {
-                close(fd);
-                fd = -1;
-            }
-        }
-        if (fd >= 0) use_ethernet_ = true;
-    }
-    if (fd < 0) {
-        /* No (valid) interface binding: capture everything at IP level. */
-        fd = socket(AF_INET, SOCK_RAW, IPPROTO_IP);
-        use_ethernet_ = false;
-    }
-    if (fd < 0) {
-        if (errno == EACCES || errno == EPERM || errno == EPROTONOSUPPORT)
-            last_error_ = "Packet capture requires root privileges (run as root)";
-        else
-            last_error_ = "Cannot open raw socket";
-        return false;
-    }
-
-    struct timeval tv;
-    tv.tv_sec = 0;
-    tv.tv_usec = 500000;   /* keeps stop() responsive */
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    capture_fd_ = fd;
-
-    capturing = true;
-    stop_flag = false;
-    if (pthread_create(&capture_thread, NULL, capture_thread_func, this) != 0) {
-        capturing = false;
-        close(capture_fd_);
-        capture_fd_ = -1;
-        return false;
-    }
-    return true;
-}
-
-bool PacketInspector::stop_capture() {
-    if (!capturing) return false;
-    capturing = false;
-    stop_flag = true;
-    pthread_join(capture_thread, NULL);
-    return true;
-}
-
 #endif
 
 bool PacketInspector::is_capturing() const {
@@ -895,14 +647,10 @@ std::vector<PacketInspector::PacketInfo> PacketInspector::get_captured_packets()
     std::vector<PacketInfo> out;
 #ifdef _WIN32
     EnterCriticalSection((CRITICAL_SECTION*)packets_mutex);
-#else
-    pthread_mutex_lock((pthread_mutex_t*)packets_mutex);
 #endif
     out = captured_packets;
 #ifdef _WIN32
     LeaveCriticalSection((CRITICAL_SECTION*)packets_mutex);
-#else
-    pthread_mutex_unlock((pthread_mutex_t*)packets_mutex);
 #endif
     return out;
 }
@@ -910,14 +658,10 @@ std::vector<PacketInspector::PacketInfo> PacketInspector::get_captured_packets()
 void PacketInspector::clear_captured() {
 #ifdef _WIN32
     EnterCriticalSection((CRITICAL_SECTION*)packets_mutex);
-#else
-    pthread_mutex_lock((pthread_mutex_t*)packets_mutex);
 #endif
     captured_packets.clear();
 #ifdef _WIN32
     LeaveCriticalSection((CRITICAL_SECTION*)packets_mutex);
-#else
-    pthread_mutex_unlock((pthread_mutex_t*)packets_mutex);
 #endif
 }
 

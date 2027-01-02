@@ -10,9 +10,6 @@
 #include <windows.h>
 #include <shlobj.h>
 #include <sys/stat.h>
-#else
-#include <sys/stat.h>
-#include <unistd.h>
 #endif
 
 IntegrityChecker::IntegrityChecker(AppState& state)
@@ -54,31 +51,12 @@ void IntegrityChecker::load_default_checklist() {
     for (int i = 0; i < 20; i++) {
         checklist.push_back(entries[i]);
     }
-#else
-    IntegrityCheckEntry entries[] = {
-        {"/bin/ls", "", true, "List directory"},
-        {"/bin/sh", "", true, "Shell"},
-        {"/bin/bash", "", true, "Bash shell"},
-        {"/usr/bin/ssh", "", false, "SSH client"},
-        {"/usr/bin/curl", "", false, "URL transfer"},
-        {"/etc/passwd", "", true, "User database"},
-        {"/etc/shadow", "", true, "Password database"},
-        {"/etc/hosts", "", true, "Host resolution"},
-        {"/etc/resolv.conf", "", true, "DNS resolver"},
-    };
-
-    for (int i = 0; i < 9; i++) {
-        checklist.push_back(entries[i]);
-    }
 #endif
 }
 
 bool IntegrityChecker::file_exists(const std::string& path) const {
 #ifdef _WIN32
     return GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES;
-#else
-    struct stat st;
-    return stat(path.c_str(), &st) == 0;
 #endif
 }
 
@@ -89,8 +67,6 @@ bool IntegrityChecker::file_readable(const std::string& path) const {
     if (h == INVALID_HANDLE_VALUE) return false;
     CloseHandle(h);
     return true;
-#else
-    return access(path.c_str(), R_OK) == 0;
 #endif
 }
 

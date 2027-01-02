@@ -20,11 +20,6 @@
 #ifdef _MSC_VER
 #pragma comment(lib, "shlwapi.lib")
 #endif
-#else
-#include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <pwd.h>
 #endif
 
 static std::string tools_timestamp() {
@@ -171,12 +166,6 @@ bool MetadataWiper::wipe_jpeg_metadata(const std::string& filepath) {
         return false;
     }
 
-#ifndef _WIN32
-    struct stat st;
-    if (stat(filepath.c_str(), &st) == 0)
-        chmod(tmp.c_str(), st.st_mode & 07777);
-#endif
-
     if (!Platform::replace_file(tmp, filepath)) {
         std::remove(tmp.c_str());
         last_message_ = "failed: cannot replace original (original untouched)";
@@ -264,8 +253,6 @@ bool TempCleaner::preview_truncated() const { return preview_truncated_; }
 bool TempCleaner::remove_file(const std::string& path) {
 #ifdef _WIN32
     return DeleteFileA(path.c_str()) == TRUE;
-#else
-    return unlink(path.c_str()) == 0;
 #endif
 }
 
@@ -288,11 +275,6 @@ void TempCleaner::resolve_dirs(std::vector<std::string>& dirs) const {
     char windir[MAX_PATH];
     if (GetWindowsDirectoryA(windir, MAX_PATH))
         dirs.push_back(std::string(windir) + "\\Temp");
-#else
-    dirs.push_back("/tmp");
-    dirs.push_back("/var/tmp");
-    const char* home = getenv("HOME");
-    if (home) dirs.push_back(std::string(home) + "/.cache");
 #endif
 }
 
@@ -406,12 +388,6 @@ int TempCleaner::clean_browser_cache() {
                        "\\Google\\Chrome\\User Data\\Default\\Cache");
         dirs.push_back(std::string(appdata) + "\\Mozilla\\Firefox\\Profiles");
     }
-#else
-    const char* home = getenv("HOME");
-    if (home) {
-        dirs.push_back(std::string(home) + "/.cache/google-chrome");
-        dirs.push_back(std::string(home) + "/.cache/mozilla");
-    }
 #endif
 
     int cleaned = 0;
@@ -437,12 +413,6 @@ int TempCleaner::clean_recent_files() {
         for (size_t i = 0; i < files.size(); i++) {
             if (remove_file(files[i])) cleaned++;
         }
-    }
-#else
-    const char* home = getenv("HOME");
-    if (home) {
-        std::string xbel = std::string(home) + "/.local/share/recently-used.xbel";
-        if (is_regular_nofollow(xbel) && remove_file(xbel)) cleaned++;
     }
 #endif
     last_report = "Cleaned " + Str::itoa((long)cleaned) + " recent file entries";
@@ -576,20 +546,6 @@ bool ActivityWiper::clear_recent_documents() {
 
     last_report = "Cleared " + Str::itoa((long)count) + " recent shortcut(s)";
     return true;
-#else
-    const char* home = getenv("HOME");
-    if (!home) {
-        last_report = "Recent documents: HOME is not set";
-        return false;
-    }
-    std::string xbel = std::string(home) + "/.local/share/recently-used.xbel";
-    int count = 0;
-    if (Platform::is_file(xbel) && !Platform::is_symlink(xbel) &&
-        Platform::delete_file(xbel)) {
-        count = 1;
-    }
-    last_report = "Cleared " + Str::itoa((long)count) + " recent-document file(s)";
-    return true;
 #endif
 }
 
@@ -610,9 +566,6 @@ bool ActivityWiper::clear_prefetch() {
     }
 
     last_report = "Cleared " + Str::itoa((long)count) + " prefetch file(s)";
-    return true;
-#else
-    last_report = "Prefetch not applicable on Linux";
     return true;
 #endif
 }
@@ -649,17 +602,6 @@ bool RootkitScanner::check_hidden_processes() {
     }
     CloseHandle(snap);
     return count > 500;
-#else
-    DIR* proc = opendir("/proc");
-    if (!proc) return false;
-    int count = 0;
-    struct dirent* entry;
-    while ((entry = readdir(proc)) != NULL) {
-        if (entry->d_name[0] >= '0' && entry->d_name[0] <= '9')
-            count++;
-    }
-    closedir(proc);
-    return count > 1000;
 #endif
 }
 

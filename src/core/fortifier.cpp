@@ -12,8 +12,6 @@
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
 #endif
-#else
-#include <cstdlib>
 #endif
 
 Fortifier::Fortifier(AppState& state) : app_state(state) {
@@ -169,24 +167,6 @@ bool Fortifier::remove_firewall_rule(const std::string& name) {
     return SUCCEEDED(hr);
 }
 
-#else
-
-bool Fortifier::add_iptables_rule(unsigned short port) {
-    std::string cmd = "iptables -A INPUT -p tcp --dport " + std::string(1, '0' + port / 1000) +
-                      " -j DROP 2>/dev/null";
-    char port_buf[16];
-    snprintf(port_buf, sizeof(port_buf), "%u", port);
-    cmd = "iptables -A INPUT -p tcp --dport " + std::string(port_buf) + " -j DROP 2>/dev/null";
-    return system(cmd.c_str()) == 0;
-}
-
-bool Fortifier::remove_iptables_rule(unsigned short port) {
-    char port_buf[16];
-    snprintf(port_buf, sizeof(port_buf), "%u", port);
-    std::string cmd = "iptables -D INPUT -p tcp --dport " + std::string(port_buf) + " -j DROP 2>/dev/null";
-    return system(cmd.c_str()) == 0;
-}
-
 #endif
 
 bool Fortifier::block_port(unsigned short port) {
@@ -194,8 +174,6 @@ bool Fortifier::block_port(unsigned short port) {
     char name[64];
     sprintf(name, "SentinelXP Block %u", port);
     return add_firewall_rule(name, port);
-#else
-    return add_iptables_rule(port);
 #endif
 }
 
@@ -204,8 +182,6 @@ bool Fortifier::unblock_port(unsigned short port) {
     char name[64];
     sprintf(name, "SentinelXP Block %u", port);
     return remove_firewall_rule(name);
-#else
-    return remove_iptables_rule(port);
 #endif
 }
 

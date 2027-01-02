@@ -52,8 +52,8 @@ Function {} {open
         xywh {655 4 75 27}
       }
     }
-    Fl_Group {} {selected
-      xywh {0 32 730 477}
+    Fl_Group {} {
+      xywh {0 32 730 477} hide
     } {
       Fl_Box {} {
         label {SentinelXP Beta 0.3.0}
@@ -250,17 +250,17 @@ for confirmation; the sandbox defaults to dry-run.}
       }
     }
     Fl_Group {} {
-      xywh {0 34 870 477} hide
+      xywh {0 34 870 477}
     } {
       Fl_Tabs {} {open
-        xywh {0 53 730 363}
+        xywh {0 51 730 365}
       } {
         Fl_Group {} {
           label {Real-time} open
-          xywh {0 53 730 362}
+          xywh {0 51 730 364}
         } {
-          Fl_Input {} {
-            xywh {110 53 620 24}
+          Fl_Input {} {selected
+            xywh {130 51 600 26}
           }
           Fl_Box {} {
             label {Directory to watch:}

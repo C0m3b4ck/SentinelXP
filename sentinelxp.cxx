@@ -31,6 +31,7 @@ int main(int argc, char **argv) {
       o->end();
     } // Fl_Group* o
     { Fl_Group* o = new Fl_Group(0, 32, 730, 477);
+      o->hide();
       { Fl_Box* o = new Fl_Box(20, 395, 190, 20, "SentinelXP Beta 0.3.0");
         o->box(FL_FLAT_BOX);
         o->labelsize(18);
@@ -198,10 +199,9 @@ defaults to dry-run.");
       o->end();
     } // Fl_Group* o
     { Fl_Group* o = new Fl_Group(0, 34, 870, 477);
-      o->hide();
-      { Fl_Tabs* o = new Fl_Tabs(0, 53, 730, 363);
-        { Fl_Group* o = new Fl_Group(0, 53, 730, 362, "Real-time");
-          { new Fl_Input(110, 53, 620, 24);
+      { Fl_Tabs* o = new Fl_Tabs(0, 51, 730, 365);
+        { Fl_Group* o = new Fl_Group(0, 51, 730, 364, "Real-time");
+          { new Fl_Input(130, 51, 600, 26);
           } // Fl_Input* o
           { Fl_Box* o = new Fl_Box(5, 55, 95, 20, "Directory to watch:");
             o->box(FL_FLAT_BOX);

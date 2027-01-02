@@ -67,6 +67,20 @@ void Fortifier::load_default_rules() {
 
 #ifdef _WIN32
 
+/* Rule names are generated internally as ASCII ("SentinelXP Block <port>").
+   Convert the narrow name to a BSTR for the Windows Firewall COM API so that
+   add and remove target the same per-port rule. */
+static BSTR ascii_to_bstr(const std::string& s) {
+    if (s.empty()) return ::SysAllocString(L"");
+    int wlen = ::MultiByteToWideChar(CP_ACP, 0, s.c_str(), (int)s.size(), NULL, 0);
+    if (wlen <= 0) return ::SysAllocString(L"");
+    BSTR b = ::SysAllocStringLen(NULL, (UINT)wlen);
+    if (!b) return NULL;
+    ::MultiByteToWideChar(CP_ACP, 0, s.c_str(), (int)s.size(), b, wlen);
+    b[wlen] = L'\0';
+    return b;
+}
+
 bool Fortifier::add_firewall_rule(const std::string& name, unsigned short port) {
     if (!os_supports_firewall_api()) {
         char cmd[256];
@@ -97,7 +111,7 @@ bool Fortifier::add_firewall_rule(const std::string& name, unsigned short port) 
         return false;
     }
 
-    BSTR bName = SysAllocString(L"SentinelXP Block ");
+    BSTR bName = ascii_to_bstr(name);
     BSTR bDesc = SysAllocString(L"Blocked by SentinelXP Fortifier");
     BSTR bPorts = SysAllocString(L"");
     wchar_t portStr[16];
@@ -146,7 +160,7 @@ bool Fortifier::remove_firewall_rule(const std::string& name) {
         return false;
     }
 
-    BSTR bName = SysAllocString(L"SentinelXP Block ");
+    BSTR bName = ascii_to_bstr(name);
     hr = pFwRules->Remove(bName);
     SysFreeString(bName);
 

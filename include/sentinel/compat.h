@@ -143,7 +143,9 @@ inline bool os_is_win9x() { return !g_os.is_nt; }
 inline bool os_supports_sha256() { return g_os.is_vista_or_later; }
 inline bool os_supports_read_dir_changes() { return g_os.is_nt; }
 inline bool os_supports_folder_path() { return g_os.is_win2k_or_later; }
-inline bool os_supports_firewall_api() { return g_os.is_xp_sp2_or_later; }
+// The INetFwPolicy2 COM firewall API exists only on Vista and later; XP and
+// earlier must use the `netsh firewall` command instead.
+inline bool os_supports_firewall_api() { return g_os.is_vista_or_later; }
 inline bool os_supports_coinitialize_ex() { return !g_os.is_win95; }
 inline bool os_supports_file_attr_ex() { return g_os.is_nt || g_os.is_win98 || g_os.is_winme; }
 

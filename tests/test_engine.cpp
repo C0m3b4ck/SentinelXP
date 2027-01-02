@@ -54,8 +54,9 @@ TEST(init_sets_runtime_layout) {
 TEST(builtin_hash_db_loaded) {
     SentinelEngine e;
     ASSERT_TRUE(e.init());
-    /* Exactly the two built-in EICAR entries. */
-    ASSERT_EQ(2, e.hash_db().count());
+    /* Exactly the one built-in EICAR entry.  The empty-file hash must NOT be
+       seeded: it would flag every 0-byte file on disk as a threat. */
+    ASSERT_EQ(1, e.hash_db().count());
 }
 
 TEST(builtin_eicar_detected) {

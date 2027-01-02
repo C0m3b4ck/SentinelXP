@@ -370,14 +370,12 @@ std::string HashDatabase::compute_md5_buffer(const unsigned char* data, size_t l
 }
 
 void HashDatabase::load_builtin_hashes() {
-    /* Empty file (stable, useful for sanity checks and unit tests). */
-    HashEntry e1;
-    e1.sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-    e1.md5 = "d41d8cd98f00b204e9800998ecf8427e";
-    e1.name = "Test.EICAR";
-    e1.category = "test";
-    e1.severity = 1;
-    add_entry(e1);
+    /* Never seed the hash of an empty (0-byte) file here: empty files are
+       ubiquitous on real systems (Windows shell placeholders in SendTo,
+       empty logs, ...), and seeding e3b0c442.../d41d8cd9... turned every
+       0-byte file on disk into a "threat" (false positives reported on XP:
+       MAPIMail, Desklink, My Documents.mydocs).  Tests that need an
+       empty-file entry can add one to their own database instance. */
 
     /* EICAR test file (standard 68-byte antivirus test string). */
     HashEntry e2;

@@ -214,8 +214,8 @@ for confirmation; the sandbox defaults to dry-run.}
         xywh {625 388 90 49}
       }
     }
-    Fl_Group {} {open
-      xywh {0 32 850 476}
+    Fl_Group {} {
+      xywh {0 32 850 476} hide
     } {
       Fl_Box {} {
         label Quarantine
@@ -245,7 +245,7 @@ for confirmation; the sandbox defaults to dry-run.}
         xywh {405 367 80 37}
       }
       Fl_Button {} {
-        label Refresh selected
+        label Refresh
         xywh {630 367 95 38}
       }
     }
@@ -497,7 +497,7 @@ here, and bulk actions ask for confirmation.}
       }
     }
     Fl_Group {} {
-      xywh {0 34 730 477} hide
+      xywh {0 34 730 477}
     } {
       Fl_Tabs {} {open
         xywh {0 34 730 477}
@@ -541,12 +541,12 @@ here, and bulk actions ask for confirmation.}
             xywh {12 157 480 90}
           }
           Fl_Button {} {
-            label {Add...}
-            xywh {500 157 110 24}
+            label {Add...} selected
+            xywh {495 193 110 24}
           }
           Fl_Button {} {
-            label Remove
-            xywh {500 185 110 24}
+            label Remove selected
+            xywh {495 221 110 24}
           }
           Fl_Button {} {
             label {Analyze (preview)}

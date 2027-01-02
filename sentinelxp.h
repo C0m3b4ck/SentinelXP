@@ -4,7 +4,6 @@
 #define sentinelxp_h
 #include <FL/Fl.H>
 #include <FL/Fl_Double_Window.H>
-#include <FL/Fl_Menu_Bar.H>
 #include <FL/Fl_Group.H>
 #include <FL/Fl_Button.H>
 #include <FL/Fl_Light_Button.H>
@@ -18,5 +17,4 @@
 #include <FL/Fl_Value_Input.H>
 #include <FL/Fl_Text_Display.H>
 #include <FL/Fl_Scroll.H>
-extern Fl_Menu_Item menu_[];
 #endif

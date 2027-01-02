@@ -113,3 +113,6 @@ SentinelXP_xp_test.exe
 *.tar.bz2
 *.rar
 *.7z
+
+# Malware samples
+/AAA_MALWARE_SAMPLES/

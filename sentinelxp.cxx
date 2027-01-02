@@ -2,51 +2,37 @@
 
 #include "sentinelxp.h"
 
-Fl_Menu_Item menu_[] = {
- {"&File", 0,  0, 0, 64, FL_NORMAL_LABEL, 0, 14, 0},
- {"&Save settings", 0,  0, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
- {"E&xit", 0,  0, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
- {0,0,0,0,0,0,0,0,0},
- {"&Help", 0,  0, 0, 64, FL_NORMAL_LABEL, 0, 14, 0},
- {"&About SentinelXP", 0,  0, 0, 0, FL_NORMAL_LABEL, 0, 14, 0},
- {0,0,0,0,0,0,0,0,0},
- {0,0,0,0,0,0,0,0,0}
-};
-
 int main(int argc, char **argv) {
   Fl_Double_Window* w;
-  { Fl_Double_Window* o = new Fl_Double_Window(980, 510, "SentinelXP Beta 0.3.0");
+  { Fl_Double_Window* o = new Fl_Double_Window(732, 510, "SentinelXP Beta 0.3.0");
     w = o;
-    { Fl_Menu_Bar* o = new Fl_Menu_Bar(0, 0, 980, 24);
-      o->menu(menu_);
-    } // Fl_Menu_Bar* o
-    { Fl_Group* o = new Fl_Group(0, 4, 980, 30);
+    { Fl_Group* o = new Fl_Group(0, 4, 730, 29);
       o->box(FL_THIN_UP_BOX);
-      { new Fl_Button(8, 4, 64, 26, "Back");
+      { new Fl_Button(0, 5, 45, 25, "Back");
       } // Fl_Button* o
-      { new Fl_Button(76, 4, 76, 26, "Forward");
+      { new Fl_Button(50, 5, 65, 25, "Forward");
       } // Fl_Button* o
-      { new Fl_Light_Button(155, 4, 109, 26, "Home");
+      { new Fl_Light_Button(120, 5, 60, 25, "Home");
       } // Fl_Light_Button* o
-      { new Fl_Light_Button(268, 4, 96, 26, "Scan");
+      { new Fl_Light_Button(185, 5, 55, 25, "Scan");
       } // Fl_Light_Button* o
-      { new Fl_Light_Button(368, 4, 96, 26, "Quarantine");
+      { new Fl_Light_Button(245, 5, 96, 25, "Quarantine");
       } // Fl_Light_Button* o
-      { new Fl_Light_Button(468, 4, 96, 26, "Shields");
+      { new Fl_Light_Button(345, 5, 70, 25, "Shields");
       } // Fl_Light_Button* o
-      { new Fl_Light_Button(568, 4, 96, 26, "Tools");
+      { new Fl_Light_Button(420, 5, 55, 25, "Tools");
       } // Fl_Light_Button* o
-      { new Fl_Light_Button(668, 4, 96, 26, "Investigate");
+      { new Fl_Light_Button(480, 5, 96, 25, "Investigate");
       } // Fl_Light_Button* o
-      { new Fl_Light_Button(768, 4, 96, 26, "Settings");
+      { new Fl_Light_Button(580, 5, 70, 25, "Settings");
       } // Fl_Light_Button* o
-      { new Fl_Light_Button(868, 4, 107, 26, "About");
+      { new Fl_Light_Button(655, 4, 75, 27, "About");
       } // Fl_Light_Button* o
       o->end();
     } // Fl_Group* o
-    { Fl_Group* o = new Fl_Group(0, 54, 980, 600);
+    { Fl_Group* o = new Fl_Group(0, 32, 730, 477);
       o->hide();
-      { Fl_Box* o = new Fl_Box(20, 391, 900, 34, "SentinelXP Beta 0.3.0");
+      { Fl_Box* o = new Fl_Box(20, 395, 190, 20, "SentinelXP Beta 0.3.0");
         o->box(FL_FLAT_BOX);
         o->labelsize(18);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
@@ -77,17 +63,18 @@ int main(int argc, char **argv) {
         o->box(FL_UP_BOX);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
-      { new Fl_Button(620, 108, 320, 30, "Toggle real-time protection");
+      { Fl_Button* o = new Fl_Button(590, 105, 140, 33, "Toggle real-time protection");
+        o->labelsize(10);
       } // Fl_Button* o
-      { new Fl_Button(620, 146, 320, 30, "Quick scan now");
+      { new Fl_Button(590, 140, 140, 36, "Quick scan now");
       } // Fl_Button* o
-      { new Fl_Button(620, 184, 320, 30, "Full system scan");
+      { new Fl_Button(590, 180, 140, 34, "Full system scan");
       } // Fl_Button* o
-      { new Fl_Button(620, 222, 155, 30, "Open Quarantine");
+      { new Fl_Button(590, 338, 125, 32, "Open Quarantine");
       } // Fl_Button* o
-      { new Fl_Button(785, 222, 155, 30, "Settings");
+      { new Fl_Button(590, 220, 140, 35, "Settings");
       } // Fl_Button* o
-      { Fl_Box* o = new Fl_Box(20, 268, 920, 120, "SentinelXP protects this machine with a hash-based scanner, real-time\nfile m\
+      { Fl_Box* o = new Fl_Box(20, 268, 710, 120, "SentinelXP protects this machine with a hash-based scanner, real-time\nfile m\
 onitoring, a network connection monitor, a port fortifier, a\nsystem-directory\
  watchdog, cache/temp cleaners, a PUP scan, an\nintegrity checker, a rootkit s\
 can, a metadata wiper and an active\nanalysis sandbox.\n\nUse the toolbar abov\
@@ -97,11 +84,16 @@ defaults to dry-run.");
         o->labelsize(12);
         o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
+      { Fl_Box* o = new Fl_Box(300, 40, 190, 40, "Home");
+        o->box(FL_FLAT_BOX);
+        o->labelsize(41);
+        o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+      } // Fl_Box* o
       o->end();
     } // Fl_Group* o
-    { Fl_Group* o = new Fl_Group(0, 36, 980, 619);
+    { Fl_Group* o = new Fl_Group(0, 36, 860, 473);
       o->hide();
-      { Fl_Box* o = new Fl_Box(480, 41, 63, 20, "Scan");
+      { Fl_Box* o = new Fl_Box(325, 41, 63, 20, "Scan");
         o->box(FL_FLAT_BOX);
         o->labelsize(25);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
@@ -122,19 +114,19 @@ defaults to dry-run.");
         o->box(FL_FLAT_BOX);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
-      { Fl_Check_Button* o = new Fl_Check_Button(100, 65, 150, 22, "Hidden files");
+      { Fl_Check_Button* o = new Fl_Check_Button(75, 65, 150, 22, "Hidden files");
         o->down_box(FL_DOWN_BOX);
       } // Fl_Check_Button* o
-      { Fl_Check_Button* o = new Fl_Check_Button(252, 65, 120, 22, "Archives");
+      { Fl_Check_Button* o = new Fl_Check_Button(175, 65, 120, 22, "Archives");
         o->down_box(FL_DOWN_BOX);
       } // Fl_Check_Button* o
-      { Fl_Check_Button* o = new Fl_Check_Button(374, 65, 170, 22, "PE heuristics");
+      { Fl_Check_Button* o = new Fl_Check_Button(255, 65, 170, 22, "PE heuristics");
         o->down_box(FL_DOWN_BOX);
       } // Fl_Check_Button* o
-      { Fl_Check_Button* o = new Fl_Check_Button(546, 65, 150, 22, "Fuzzy hashing");
+      { Fl_Check_Button* o = new Fl_Check_Button(365, 65, 150, 22, "Fuzzy hashing");
         o->down_box(FL_DOWN_BOX);
       } // Fl_Check_Button* o
-      { Fl_Check_Button* o = new Fl_Check_Button(698, 65, 190, 22, "Auto-quarantine threats");
+      { Fl_Check_Button* o = new Fl_Check_Button(480, 65, 17, 22, "Auto-quarantine threats");
         o->down_box(FL_DOWN_BOX);
       } // Fl_Check_Button* o
       { new Fl_Input(12, 99, 480, 24);
@@ -142,7 +134,7 @@ defaults to dry-run.");
       { Fl_Check_Button* o = new Fl_Check_Button(500, 99, 130, 24, "recursive");
         o->down_box(FL_DOWN_BOX);
       } // Fl_Check_Button* o
-      { new Fl_Button(636, 99, 90, 24, "Browse...");
+      { new Fl_Button(636, 99, 79, 24, "Browse...");
       } // Fl_Button* o
       { new Fl_Button(12, 131, 130, 28, "Start scan");
       } // Fl_Button* o
@@ -159,27 +151,27 @@ defaults to dry-run.");
         o->box(FL_FLAT_BOX);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
-      { Fl_Box* o = new Fl_Box(12, 209, 940, 20, "Threats and review-only findings appear below; clean files are not listed.");
+      { Fl_Box* o = new Fl_Box(12, 209, 703, 20, "Threats and review-only findings appear below; clean files are not listed.");
         o->box(FL_FLAT_BOX);
         o->labelsize(11);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
-      { new Fl_Browser(12, 233, 940, 216);
+      { new Fl_Browser(12, 233, 703, 157);
       } // Fl_Browser* o
-      { Fl_Box* o = new Fl_Box(12, 457, 620, 110, "Select an entry to see details.");
+      { Fl_Box* o = new Fl_Box(12, 390, 518, 47, "Select an entry to see details.");
         o->box(FL_UP_BOX);
         o->labelsize(11);
         o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
-      { new Fl_Button(644, 457, 150, 30, "Quarantine...");
+      { new Fl_Button(530, 390, 95, 47, "Quarantine...");
       } // Fl_Button* o
-      { new Fl_Button(802, 457, 150, 30, "Re-scan file");
+      { new Fl_Button(625, 388, 90, 49, "Re-scan file");
       } // Fl_Button* o
       o->end();
     } // Fl_Group* o
-    { Fl_Group* o = new Fl_Group(0, 32, 1010, 623);
+    { Fl_Group* o = new Fl_Group(0, 32, 850, 476);
       o->hide();
-      { Fl_Box* o = new Fl_Box(685, 32, 75, 28, "Quarantine");
+      { Fl_Box* o = new Fl_Box(555, 32, 80, 28, "Quarantine");
         o->box(FL_FLAT_BOX);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
@@ -189,31 +181,32 @@ defaults to dry-run.");
         o->labelsize(11);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
-      { new Fl_Browser(4, 61, 940, 330);
+      { new Fl_Browser(4, 61, 721, 309);
       } // Fl_Browser* o
-      { Fl_Box* o = new Fl_Box(4, 401, 620, 120, "Select an item to see details.");
+      { Fl_Box* o = new Fl_Box(4, 370, 401, 31, "Select an item to see details.");
         o->box(FL_UP_BOX);
         o->labelsize(11);
         o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
-      { new Fl_Button(636, 401, 150, 30, "Restore...");
+      { new Fl_Button(485, 368, 85, 37, "Restore...");
       } // Fl_Button* o
-      { new Fl_Button(794, 401, 150, 30, "Delete...");
+      { new Fl_Button(570, 368, 60, 37, "Delete...");
       } // Fl_Button* o
-      { new Fl_Button(636, 439, 150, 30, "Delete all...");
+      { new Fl_Button(405, 367, 80, 37, "Delete all...");
       } // Fl_Button* o
-      { new Fl_Button(794, 439, 150, 30, "Refresh");
+      { new Fl_Button(630, 367, 95, 38, "Refresh");
       } // Fl_Button* o
       o->end();
     } // Fl_Group* o
-    { Fl_Group* o = new Fl_Group(0, 4, 1035, 721);
+    { Fl_Group* o = new Fl_Group(0, 34, 870, 477);
       o->hide();
-      { Fl_Tabs* o = new Fl_Tabs(0, 53, 980, 604);
-        { Fl_Group* o = new Fl_Group(0, 53, 930, 522, "Real-time");
+      { Fl_Tabs* o = new Fl_Tabs(0, 53, 730, 363);
+        { Fl_Group* o = new Fl_Group(0, 53, 725, 362, "Real-time");
           { new Fl_Input(2, 53, 620, 24);
           } // Fl_Input* o
-          { Fl_Box* o = new Fl_Box(630, 55, 200, 20, "Directory to watch:");
+          { Fl_Box* o = new Fl_Box(630, 55, 95, 20, "Directory to watch:");
             o->box(FL_FLAT_BOX);
+            o->labelsize(11);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
           { new Fl_Light_Button(2, 85, 180, 28, "Real-time protection");
@@ -222,31 +215,31 @@ defaults to dry-run.");
           } // Fl_Button* o
           { new Fl_Button(308, 85, 110, 28, "Clear events");
           } // Fl_Button* o
-          { new Fl_Browser(2, 121, 916, 430);
+          { new Fl_Browser(2, 121, 723, 294);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(30, 148, 900, 429, "Clipboard");
+        { Fl_Group* o = new Fl_Group(30, 148, 695, 267, "Clipboard");
           o->hide();
           { new Fl_Light_Button(30, 148, 192, 0, "Clipboard protection");
           } // Fl_Light_Button* o
           { new Fl_Button(230, 148, 120, 0, "Clear events");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(370, 148, 560, 0, "Clipboard protection is disabled - enable it in Settings.");
+          { Fl_Box* o = new Fl_Box(370, 148, 355, 0, "Clipboard protection is disabled - enable it in Settings.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(30, 148, 888, 405);
+          { new Fl_Browser(30, 148, 695, 267);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(30, 148, 900, 429, "Network");
+        { Fl_Group* o = new Fl_Group(30, 148, 695, 267, "Network");
           o->hide();
           { new Fl_Light_Button(30, 148, 152, 0, "Network monitor");
           } // Fl_Light_Button* o
           { new Fl_Button(190, 148, 110, 0, "Refresh");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(310, 148, 620, 0, "38 connection(s), 0 suspicious  -  monitor stopped");
+          { Fl_Box* o = new Fl_Box(310, 148, 415, 0, "38 connection(s), 0 suspicious  -  monitor stopped");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
@@ -254,7 +247,7 @@ defaults to dry-run.");
           } // Fl_Input* o
           { new Fl_Button(490, 148, 130, 0, "Check URL/domain");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(630, 148, 300, 0);
+          { Fl_Box* o = new Fl_Box(630, 148, 95, 0);
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
@@ -262,15 +255,15 @@ defaults to dry-run.");
           } // Fl_Button* o
           { new Fl_Button(190, 148, 190, 0, "Load phishing list...");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(390, 148, 540, 0, "Blacklist matching: ON  -  Anti-phishing checks: ON  (toggle in Settings)");
+          { Fl_Box* o = new Fl_Box(390, 148, 335, 0, "Blacklist matching: ON  -  Anti-phishing checks: ON  (toggle in Settings)");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(30, 153, 888, 400);
+          { new Fl_Browser(30, 153, 695, 262);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(30, 148, 900, 429, "Lists");
+        { Fl_Group* o = new Fl_Group(30, 148, 700, 268, "Lists");
           o->hide();
           { Fl_Box* o = new Fl_Box(30, 148, 412, 0, "IP blacklist (ip | country | reason):");
             o->box(FL_FLAT_BOX);
@@ -284,39 +277,39 @@ defaults to dry-run.");
           } // Fl_Input* o
           { new Fl_Input(278, 385, 164, 24);
           } // Fl_Input* o
-          { new Fl_Button(30, 417, 62, 26, "Add");
+          { new Fl_Button(30, 415, 62, 1, "Add");
           } // Fl_Button* o
-          { new Fl_Button(100, 417, 90, 26, "Remove");
+          { new Fl_Button(100, 415, 90, 1, "Remove");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(470, 148, 440, 0, "Phishing domains (domain | target | severity):");
+          { Fl_Box* o = new Fl_Box(470, 148, 255, 0, "Phishing domains (domain | target | severity):");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(470, 148, 440, 227);
+          { new Fl_Browser(470, 148, 255, 227);
           } // Fl_Browser* o
           { new Fl_Input(470, 385, 180, 24);
           } // Fl_Input* o
-          { new Fl_Input(658, 385, 130, 24);
+          { new Fl_Input(658, 385, 67, 24);
           } // Fl_Input* o
-          { Fl_Value_Input* o = new Fl_Value_Input(796, 385, 120, 24);
+          { Fl_Value_Input* o = new Fl_Value_Input(725, 385, 5, 24);
             o->minimum(1);
             o->maximum(3);
           } // Fl_Value_Input* o
-          { new Fl_Button(470, 417, 90, 26, "Add");
+          { new Fl_Button(470, 415, 90, 1, "Add");
           } // Fl_Button* o
-          { new Fl_Button(568, 417, 90, 26, "Remove");
+          { new Fl_Button(568, 415, 90, 1, "Remove");
           } // Fl_Button* o
-          { new Fl_Button(30, 455, 92, 26, "Save lists");
+          { new Fl_Button(30, 415, 92, 1, "Save lists");
           } // Fl_Button* o
-          { new Fl_Button(130, 455, 120, 26, "Reload lists");
+          { new Fl_Button(130, 415, 120, 1, "Reload lists");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(260, 457, 660, 22, "0 blacklist entries, 0 phishing domains.");
+          { Fl_Box* o = new Fl_Box(260, 415, 465, 1, "0 blacklist entries, 0 phishing domains.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(30, 148, 900, 429, "Capture");
+        { Fl_Group* o = new Fl_Group(30, 148, 695, 267, "Capture");
           o->hide();
           { new Fl_Input(30, 148, 172, 0);
           } // Fl_Input* o
@@ -328,15 +321,15 @@ defaults to dry-run.");
           } // Fl_Light_Button* o
           { new Fl_Button(190, 148, 110, 0, "Clear");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(320, 148, 600, 0, "Capture requires root (Linux) / Administrator (Windows).");
+          { Fl_Box* o = new Fl_Box(320, 148, 405, 0, "Capture requires root (Linux) / Administrator (Windows).");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(30, 148, 888, 405);
+          { new Fl_Browser(30, 148, 695, 267);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(30, 148, 900, 429, "Ports");
+        { Fl_Group* o = new Fl_Group(30, 148, 700, 267, "Ports");
           o->hide();
           { Fl_Box* o = new Fl_Box(30, 148, 372, 0, "Rule list (port | name | state | description):");
             o->box(FL_FLAT_BOX);
@@ -348,27 +341,27 @@ defaults to dry-run.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(30, 305, 592, 240);
+          { new Fl_Browser(30, 305, 592, 110);
           } // Fl_Browser* o
-          { Fl_Value_Input* o = new Fl_Value_Input(638, 148, 100, 0);
+          { Fl_Value_Input* o = new Fl_Value_Input(638, 148, 87, 0);
             o->minimum(1);
             o->maximum(65535);
           } // Fl_Value_Input* o
-          { Fl_Box* o = new Fl_Box(746, 148, 100, 0, "Port number:");
+          { Fl_Box* o = new Fl_Box(725, 148, 5, 0, "Port number:");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Button(638, 148, 140, 0, "Block port");
+          { new Fl_Button(638, 148, 87, 0, "Block port");
           } // Fl_Button* o
-          { new Fl_Button(786, 148, 140, 0, "Unblock port");
+          { new Fl_Button(725, 148, 5, 0, "Unblock port");
           } // Fl_Button* o
-          { new Fl_Button(638, 148, 140, 19, "Apply all rules...");
+          { new Fl_Button(638, 148, 87, 19, "Apply all rules...");
           } // Fl_Button* o
-          { new Fl_Button(786, 148, 140, 19, "Restore all...");
+          { new Fl_Button(725, 148, 5, 19, "Restore all...");
           } // Fl_Button* o
-          { new Fl_Button(638, 175, 288, 26, "Refresh");
+          { new Fl_Button(638, 175, 87, 26, "Refresh");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(638, 211, 292, 330, "Note: blocking ports below 1024 and some system\noperations may require admin\
+          { Fl_Box* o = new Fl_Box(638, 211, 87, 204, "Note: blocking ports below 1024 and some system\noperations may require admin\
 istrator rights.\nThe fortifier never blocks ports on its own -\nevery change \
 is made by an explicit button press\nhere, and bulk actions ask for confirmati\
 on.");
@@ -380,15 +373,14 @@ on.");
         } // Fl_Group* o
         o->end();
       } // Fl_Tabs* o
-      { Fl_Text_Display* o = new Fl_Text_Display(830, 90, 50, 0, "Shields");
+      { Fl_Text_Display* o = new Fl_Text_Display(505, 115, 145, 0, "Shields");
         o->labelsize(31);
       } // Fl_Text_Display* o
       o->end();
     } // Fl_Group* o
-    { Fl_Group* o = new Fl_Group(0, 34, 980, 621);
-      o->hide();
-      { Fl_Tabs* o = new Fl_Tabs(0, 34, 980, 621);
-        { Fl_Group* o = new Fl_Group(0, 50, 940, 505, "Cache");
+    { Fl_Group* o = new Fl_Group(0, 34, 730, 477);
+      { Fl_Tabs* o = new Fl_Tabs(0, 34, 730, 477);
+        { Fl_Group* o = new Fl_Group(0, 40, 725, 360, "Cache");
           { Fl_Box* o = new Fl_Box(12, 50, 500, 1, "Sources (nothing is deleted until you press Clean):");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
@@ -418,9 +410,9 @@ on.");
           } // Fl_Box* o
           { new Fl_Browser(12, 157, 480, 90);
           } // Fl_Browser* o
-          { new Fl_Button(500, 157, 110, 24, "Add...");
+          { new Fl_Button(495, 193, 110, 24, "Add...");
           } // Fl_Button* o
-          { new Fl_Button(500, 185, 110, 24, "Remove");
+          { new Fl_Button(495, 221, 110, 24, "Remove");
           } // Fl_Button* o
           { new Fl_Button(12, 257, 150, 28, "Analyze (preview)");
           } // Fl_Button* o
@@ -430,9 +422,9 @@ on.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(12, 317, 600, 210);
+          { new Fl_Browser(12, 317, 600, 83);
           } // Fl_Browser* o
-          { Fl_Box* o = new Fl_Box(624, 55, 316, 470, "The cache cleaner never touches documents,\nprogram files or the registry.\n\
+          { Fl_Box* o = new Fl_Box(485, 40, 90, 115, "The cache cleaner never touches documents,\nprogram files or the registry.\n\
 \nAnalyze only lists what WOULD be deleted.\nClean asks for confirmation and t\
 hen removes\nthe files for real.\n\nExtra directories are validated by the eng\
 ine;\nsensitive system paths are rejected.");
@@ -442,7 +434,7 @@ ine;\nsensitive system paths are rejected.");
           } // Fl_Box* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 50, 940, 505, "PUP");
+        { Fl_Group* o = new Fl_Group(0, 50, 725, 350, "PUP");
           o->hide();
           { new Fl_Button(12, 50, 160, 11, "Scan for PUPs");
           } // Fl_Button* o
@@ -453,7 +445,7 @@ ine;\nsensitive system paths are rejected.");
           { Fl_Value_Input* o = new Fl_Value_Input(306, 50, 60, 9);
             o->maximum(100);
           } // Fl_Value_Input* o
-          { Fl_Box* o = new Fl_Box(380, 50, 548, 7, "Scans install locations, autostart entries and the registry for adware/toolba\
+          { Fl_Box* o = new Fl_Box(380, 50, 345, 7, "Scans install locations, autostart entries and the registry for adware/toolba\
 rs/PUPs.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
@@ -474,20 +466,20 @@ rs/PUPs.");
           { Fl_Check_Button* o = new Fl_Check_Button(548, 63, 150, 22, "Scheduled tasks");
             o->down_box(FL_DOWN_BOX);
           } // Fl_Check_Button* o
-          { Fl_Check_Button* o = new Fl_Check_Button(702, 63, 130, 22, "File names");
+          { Fl_Check_Button* o = new Fl_Check_Button(702, 63, 23, 22, "File names");
             o->down_box(FL_DOWN_BOX);
           } // Fl_Check_Button* o
-          { new Fl_Browser(12, 93, 916, 434);
+          { new Fl_Browser(12, 93, 713, 307);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 50, 940, 505, "Integrity");
+        { Fl_Group* o = new Fl_Group(0, 50, 730, 350, "Integrity");
           o->hide();
           { new Fl_Button(12, 50, 200, 11, "Run integrity check");
           } // Fl_Button* o
           { new Fl_Button(220, 50, 110, 11, "Stop");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(342, 50, 586, 7, "Verifies critical system files against expected sizes/hashes.");
+          { Fl_Box* o = new Fl_Box(342, 50, 383, 7, "Verifies critical system files against expected sizes/hashes.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
@@ -497,15 +489,15 @@ rs/PUPs.");
           } // Fl_Box* o
           { new Fl_Input(94, 67, 560, 24);
           } // Fl_Input* o
-          { new Fl_Button(662, 67, 110, 24, "Load...");
+          { new Fl_Button(662, 67, 63, 24, "Load...");
           } // Fl_Button* o
-          { new Fl_Button(780, 67, 110, 24, "Save...");
+          { new Fl_Button(725, 67, 5, 24, "Save...");
           } // Fl_Button* o
-          { new Fl_Browser(12, 99, 916, 428);
+          { new Fl_Browser(12, 99, 713, 301);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 50, 940, 505, "Watchdog");
+        { Fl_Group* o = new Fl_Group(0, 50, 730, 350, "Watchdog");
           o->hide();
           { Fl_Box* o = new Fl_Box(12, 50, 400, 1, "Extra directories to watch:");
             o->box(FL_FLAT_BOX);
@@ -533,19 +525,19 @@ rs/PUPs.");
             o->color((Fl_Color)FL_GRAY0);
             o->align(FL_ALIGN_CENTER|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Button(730, 149, 100, 26, "Start");
+          { new Fl_Button(725, 149, 5, 26, "Start");
           } // Fl_Button* o
-          { new Fl_Button(838, 149, 90, 26, "Stop");
+          { new Fl_Button(725, 149, 5, 26, "Stop");
           } // Fl_Button* o
           { Fl_Box* o = new Fl_Box(12, 181, 500, 20, "Events (new/modified/deleted files in system dirs, suspicious processes):");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(12, 203, 916, 322);
+          { new Fl_Browser(12, 203, 713, 197);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 34, 940, 521, "Cleaners");
+        { Fl_Group* o = new Fl_Group(0, 34, 725, 369, "Cleaners");
           o->hide();
           { Fl_Box* o = new Fl_Box(12, 34, 460, 16, "Temp files");
             o->box(FL_FLAT_BOX);
@@ -591,32 +583,32 @@ rs/PUPs.");
           } // Fl_Button* o
           { new Fl_Button(348, 371, 196, 26, "Windows history...");
           } // Fl_Button* o
-          { new Fl_Button(12, 403, 170, 26, "Clear EVERYTHING...");
+          { new Fl_Button(12, 400, 170, 3, "Clear EVERYTHING...");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(556, 34, 380, 16, "Last report");
+          { Fl_Box* o = new Fl_Box(556, 34, 169, 16, "Last report");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { Fl_Box* o = new Fl_Box(556, 53, 372, 470, "No action taken yet.");
+          { Fl_Box* o = new Fl_Box(556, 53, 169, 347, "No action taken yet.");
             o->box(FL_UP_BOX);
             o->labelsize(11);
             o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 50, 940, 505, "Rootkit");
+        { Fl_Group* o = new Fl_Group(0, 50, 725, 350, "Rootkit");
           o->hide();
           { new Fl_Button(12, 50, 180, 11, "Scan for rootkits");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(204, 50, 736, 7, "Heuristic checks for hidden processes, API hooking and masked drivers.");
+          { Fl_Box* o = new Fl_Box(204, 50, 521, 7, "Heuristic checks for hidden processes, API hooking and masked drivers.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(12, 69, 916, 458);
+          { new Fl_Browser(12, 69, 713, 331);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 50, 940, 505, "Telemetry");
+        { Fl_Group* o = new Fl_Group(0, 50, 725, 350, "Telemetry");
           o->hide();
           { new Fl_Button(12, 50, 110, 9, "Refresh");
           } // Fl_Button* o
@@ -624,7 +616,7 @@ rs/PUPs.");
           } // Fl_Button* o
           { new Fl_Button(268, 50, 130, 9, "Clear...");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(410, 50, 530, 5, "Events recorded: 0    Sessions: 1    Telemetry enabled");
+          { Fl_Box* o = new Fl_Box(410, 50, 315, 5, "Events recorded: 0    Sessions: 1    Telemetry enabled");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
@@ -644,15 +636,15 @@ rs/PUPs.");
             o->minimum(100);
             o->maximum(1e+06);
           } // Fl_Value_Input* o
-          { Fl_Box* o = new Fl_Box(530, 67, 410, 20, "Applied immediately. Telemetry stays on this machine.");
+          { Fl_Box* o = new Fl_Box(530, 67, 195, 20, "Applied immediately. Telemetry stays on this machine.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Text_Display(12, 95, 916, 430);
+          { new Fl_Text_Display(12, 95, 713, 305);
           } // Fl_Text_Display* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 34, 940, 621, "Hardening");
+        { Fl_Group* o = new Fl_Group(0, 34, 725, 477, "Hardening");
           o->hide();
           { Fl_Box* o = new Fl_Box(12, 34, 700, 16, "Answer the questions below; \"unchecked\" means \"I do NOT use this\" - those\
  services/ports get disabled when you apply.");
@@ -660,7 +652,7 @@ rs/PUPs.");
             o->labelsize(11);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { Fl_Scroll* o = new Fl_Scroll(4, 50, 478, 605);
+          { Fl_Scroll* o = new Fl_Scroll(4, 50, 478, 461);
             { Fl_Check_Button* o = new Fl_Check_Button(4, 50, 450, 17, "Do you use a printer with this computer?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
@@ -685,55 +677,55 @@ rs/PUPs.");
             { Fl_Check_Button* o = new Fl_Check_Button(4, 321, 450, 40, "Do you run a mail server on this computer?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
-            { Fl_Check_Button* o = new Fl_Check_Button(4, 363, 450, 40, "Do you connect to this computer with Telnet commands?");
+            { Fl_Check_Button* o = new Fl_Check_Button(4, 363, 450, 37, "Do you connect to this computer with Telnet commands?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
-            { Fl_Check_Button* o = new Fl_Check_Button(4, 405, 450, 40, "Do other programs or people edit this computer\'s registry over the network?");
+            { Fl_Check_Button* o = new Fl_Check_Button(4, 400, 450, 5, "Do other programs or people edit this computer\'s registry over the network?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
-            { Fl_Check_Button* o = new Fl_Check_Button(4, 447, 450, 40, "Do you use Universal Plug-and-Play devices (smart appliances, game consoles, \
+            { Fl_Check_Button* o = new Fl_Check_Button(4, 400, 450, 47, "Do you use Universal Plug-and-Play devices (smart appliances, game consoles, \
 some routers)?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
-            { Fl_Check_Button* o = new Fl_Check_Button(4, 489, 450, 40, "Do you receive \'Windows Messenger\' pop-up messages sent over the network?");
+            { Fl_Check_Button* o = new Fl_Check_Button(4, 400, 450, 89, "Do you receive \'Windows Messenger\' pop-up messages sent over the network?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
-            { Fl_Check_Button* o = new Fl_Check_Button(4, 531, 450, 40, "Do you connect Bluetooth devices (keyboard, mouse, headset) to this computer?");
+            { Fl_Check_Button* o = new Fl_Check_Button(4, 400, 450, 107, "Do you connect Bluetooth devices (keyboard, mouse, headset) to this computer?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
-            { Fl_Check_Button* o = new Fl_Check_Button(4, 573, 450, 40, "Do you connect to Wi-Fi networks with this computer?");
+            { Fl_Check_Button* o = new Fl_Check_Button(4, 400, 450, 107, "Do you connect to Wi-Fi networks with this computer?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
-            { Fl_Check_Button* o = new Fl_Check_Button(4, 615, 450, 40, "Do you use \'Run as...\' or run programs as a different user?");
+            { Fl_Check_Button* o = new Fl_Check_Button(4, 511, 450, 0, "Do you use \'Run as...\' or run programs as a different user?");
               o->down_box(FL_DOWN_BOX);
             } // Fl_Check_Button* o
             o->end();
           } // Fl_Scroll* o
-          { new Fl_Button(12, 441, 150, 26, "Save answers");
+          { new Fl_Button(12, 400, 150, 41, "Save answers");
           } // Fl_Button* o
-          { new Fl_Button(170, 441, 150, 26, "Build report");
+          { new Fl_Button(170, 400, 150, 41, "Build report");
           } // Fl_Button* o
-          { new Fl_Button(328, 441, 154, 26, "Dry-run apply");
+          { new Fl_Button(328, 400, 154, 41, "Dry-run apply");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(494, 57, 434, 20);
+          { Fl_Box* o = new Fl_Box(494, 57, 231, 20);
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { Fl_Box* o = new Fl_Box(494, 81, 434, 18, "Services:");
+          { Fl_Box* o = new Fl_Box(494, 81, 231, 18, "Services:");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(494, 101, 434, 130);
+          { new Fl_Browser(494, 101, 231, 130);
           } // Fl_Browser* o
-          { Fl_Box* o = new Fl_Box(494, 235, 434, 18, "Ports to block:");
+          { Fl_Box* o = new Fl_Box(494, 235, 231, 18, "Ports to block:");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(494, 255, 434, 80);
+          { new Fl_Browser(494, 255, 231, 80);
           } // Fl_Browser* o
           { new Fl_Button(494, 341, 200, 28, "Apply for real...");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(494, 375, 434, 58);
+          { Fl_Box* o = new Fl_Box(494, 375, 231, 25);
             o->box(FL_UP_BOX);
             o->labelsize(11);
             o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
@@ -742,16 +734,16 @@ some routers)?");
         } // Fl_Group* o
         o->end();
       } // Fl_Tabs* o
-      { Fl_Text_Display* o = new Fl_Text_Display(465, 80, 50, 0, "Tools");
+      { Fl_Text_Display* o = new Fl_Text_Display(415, 75, 40, 0, "Tools");
         o->labelsize(31);
       } // Fl_Text_Display* o
       o->end();
     } // Fl_Group* o
-    { Fl_Group* o = new Fl_Group(0, 4, 985, 656);
+    { Fl_Group* o = new Fl_Group(0, 34, 925, 477);
       o->hide();
-      { Fl_Tabs* o = new Fl_Tabs(0, 33, 980, 627);
-        { Fl_Group* o = new Fl_Group(0, 46, 980, 614, "Sandbox");
-          { Fl_Box* o = new Fl_Box(15, 46, 930, 39, "WARNING: the sandbox is a behaviour-observation aid, NOT a security boundary.\
+      { Fl_Tabs* o = new Fl_Tabs(0, 38, 735, 473);
+        { Fl_Group* o = new Fl_Group(0, 46, 730, 465, "Sandbox");
+          { Fl_Box* o = new Fl_Box(15, 46, 715, 39, "WARNING: the sandbox is a behaviour-observation aid, NOT a security boundary.\
 \nOnly run samples you intend to analyse, preferably inside a throwaway VM.");
             o->box(FL_FLAT_BOX);
             o->color((Fl_Color)FL_GRAY0);
@@ -762,23 +754,26 @@ some routers)?");
           } // Fl_Input* o
           { new Fl_Button(580, 87, 100, 24, "Browse...");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(692, 89, 160, 20, "Timeout (ms):");
+          { Fl_Box* o = new Fl_Box(680, 85, 45, 35, "Timeout (ms):");
             o->box(FL_FLAT_BOX);
+            o->labelsize(9);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
+            o->hide();
           } // Fl_Box* o
-          { Fl_Value_Input* o = new Fl_Value_Input(856, 87, 72, 24);
+          { Fl_Value_Input* o = new Fl_Value_Input(730, 87, 0, 24);
             o->minimum(1000);
             o->maximum(600000);
           } // Fl_Value_Input* o
           { new Fl_Light_Button(12, 119, 220, 26, "Dry-run (observe only)");
           } // Fl_Light_Button* o
-          { Fl_Check_Button* o = new Fl_Check_Button(244, 121, 560, 22, "I understand this is NOT a security boundary and accept the risk of real exec\
+          { Fl_Check_Button* o = new Fl_Check_Button(230, 121, 486, 22, "I understand this is NOT a security boundary and accept the risk of real exec\
 ution.");
             o->down_box(FL_DOWN_BOX);
+            o->labelsize(13);
           } // Fl_Check_Button* o
           { new Fl_Button(12, 151, 160, 28, "Run in sandbox");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(184, 151, 744, 44, "No run yet.");
+          { Fl_Box* o = new Fl_Box(184, 151, 546, 44, "No run yet.");
             o->box(FL_UP_BOX);
             o->labelsize(11);
             o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
@@ -787,29 +782,29 @@ ution.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(12, 221, 280, 250);
+          { new Fl_Browser(12, 221, 280, 164);
           } // Fl_Browser* o
-          { new Fl_Button(12, 477, 134, 24, "Add directory...");
+          { new Fl_Button(12, 385, 134, 20, "Add directory...");
           } // Fl_Button* o
-          { new Fl_Button(154, 477, 138, 24, "Remove selected");
+          { new Fl_Button(154, 385, 138, 20, "Remove selected");
           } // Fl_Button* o
           { Fl_Box* o = new Fl_Box(304, 201, 300, 18, "Observed events:");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(304, 221, 624, 334);
+          { new Fl_Browser(304, 221, 426, 164);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 33, 940, 499, "PE info");
+        { Fl_Group* o = new Fl_Group(0, 38, 730, 347, "PE info");
           o->hide();
-          { new Fl_Input(12, 33, 560, 13);
+          { new Fl_Input(12, 38, 560, 8);
           } // Fl_Input* o
-          { new Fl_Button(580, 33, 100, 13, "Browse...");
+          { new Fl_Button(580, 38, 100, 8, "Browse...");
           } // Fl_Button* o
-          { new Fl_Button(688, 33, 140, 13, "Analyse file");
+          { new Fl_Button(688, 38, 42, 8, "Analyse file");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(12, 46, 916, 38, "Static analysis of PE/ELF headers, sections and imports. No execution.");
+          { Fl_Box* o = new Fl_Box(12, 46, 718, 38, "Static analysis of PE/ELF headers, sections and imports. No execution.");
             o->box(FL_FLAT_BOX);
             o->labelsize(11);
             o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
@@ -820,40 +815,40 @@ ution.");
           } // Fl_Box* o
           { new Fl_Browser(12, 108, 460, 240);
           } // Fl_Browser* o
-          { Fl_Box* o = new Fl_Box(484, 88, 300, 18, "Imports:");
+          { Fl_Box* o = new Fl_Box(484, 88, 246, 18, "Imports:");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(484, 108, 444, 240);
+          { new Fl_Browser(484, 108, 246, 240);
           } // Fl_Browser* o
           { Fl_Box* o = new Fl_Box(12, 352, 300, 18, "Suspicious indicators:");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { Fl_Box* o = new Fl_Box(12, 372, 916, 120);
+          { Fl_Box* o = new Fl_Box(12, 372, 718, 13);
             o->box(FL_UP_BOX);
             o->labelsize(11);
             o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 33, 940, 499, "Filename");
+        { Fl_Group* o = new Fl_Group(0, 38, 730, 347, "Filename");
           o->hide();
-          { new Fl_Input(12, 33, 560, 13);
+          { new Fl_Input(12, 38, 560, 8);
           } // Fl_Input* o
-          { new Fl_Button(580, 33, 160, 13, "Analyse filename");
+          { new Fl_Button(580, 38, 150, 8, "Analyse filename");
           } // Fl_Button* o
-          { Fl_Box* o = new Fl_Box(12, 46, 916, 14, "Detects double extensions, homoglyphs and other deceptive filenames.");
+          { Fl_Box* o = new Fl_Box(12, 46, 718, 14, "Detects double extensions, homoglyphs and other deceptive filenames.");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Browser(12, 66, 916, 430);
+          { new Fl_Browser(12, 66, 718, 319);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 33, 940, 499, "Hash DB");
+        { Fl_Group* o = new Fl_Group(0, 38, 730, 347, "Hash DB");
           o->hide();
-          { Fl_Box* o = new Fl_Box(12, 33, 500, 13, "Hash database: 2 known file(s).");
+          { Fl_Box* o = new Fl_Box(12, 38, 500, 8, "Hash database: 2 known file(s).");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
@@ -861,21 +856,21 @@ ution.");
           } // Fl_Button* o
           { new Fl_Button(220, 46, 220, 16, "Import hash list...");
           } // Fl_Button* o
-          { new Fl_Browser(12, 70, 916, 420);
+          { new Fl_Browser(12, 70, 718, 315);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
-        { Fl_Group* o = new Fl_Group(0, 33, 940, 499, "YARA");
+        { Fl_Group* o = new Fl_Group(0, 38, 730, 347, "YARA");
           o->hide();
-          { Fl_Box* o = new Fl_Box(12, 33, 300, 13, "Rules directory:");
+          { Fl_Box* o = new Fl_Box(12, 38, 300, 8, "Rules directory:");
             o->box(FL_FLAT_BOX);
             o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
           } // Fl_Box* o
-          { new Fl_Input(120, 33, 480, 13);
+          { new Fl_Input(120, 38, 480, 8);
           } // Fl_Input* o
-          { new Fl_Button(608, 33, 130, 13, "Load rules...");
+          { new Fl_Button(608, 38, 122, 8, "Load rules...");
           } // Fl_Button* o
-          { new Fl_Button(746, 33, 100, 13, "Clear");
+          { new Fl_Button(730, 38, 0, 8, "Clear");
           } // Fl_Button* o
           { Fl_Box* o = new Fl_Box(12, 46, 500, 8, "0 YARA rule(s) loaded.");
             o->box(FL_FLAT_BOX);
@@ -887,9 +882,9 @@ ution.");
           } // Fl_Box* o
           { new Fl_Input(120, 56, 480, 24);
           } // Fl_Input* o
-          { new Fl_Button(608, 56, 130, 24, "Scan file");
+          { new Fl_Button(608, 56, 122, 24, "Scan file");
           } // Fl_Button* o
-          { new Fl_Browser(12, 86, 916, 400);
+          { new Fl_Browser(12, 86, 718, 299);
           } // Fl_Browser* o
           o->end();
         } // Fl_Group* o
@@ -897,9 +892,9 @@ ution.");
       } // Fl_Tabs* o
       o->end();
     } // Fl_Group* o
-    { Fl_Group* o = new Fl_Group(-5, 0, 985, 880);
+    { Fl_Group* o = new Fl_Group(-5, 30, 775, 484);
       o->hide();
-      { Fl_Scroll* o = new Fl_Scroll(-5, 35, 985, 845);
+      { Fl_Scroll* o = new Fl_Scroll(-5, 35, 775, 479);
         { Fl_Box* o = new Fl_Box(45, 35, 105, 25, "Protection");
           o->box(FL_FLAT_BOX);
           o->labelsize(21);
@@ -972,21 +967,21 @@ ution.");
         { Fl_Check_Button* o = new Fl_Check_Button(465, 138, 245, 22, "Fuzzy hashing");
           o->down_box(FL_DOWN_BOX);
         } // Fl_Check_Button* o
-        { Fl_Box* o = new Fl_Box(740, 40, 125, 20, "Interface");
+        { Fl_Box* o = new Fl_Box(515, 175, 80, 40, "Interface");
           o->box(FL_FLAT_BOX);
           o->labelsize(21);
           o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
         } // Fl_Box* o
-        { Fl_Check_Button* o = new Fl_Check_Button(715, 64, 150, 22, "Play alert sound");
+        { Fl_Check_Button* o = new Fl_Check_Button(490, 224, 15, 22, "Play alert sound");
           o->down_box(FL_DOWN_BOX);
         } // Fl_Check_Button* o
-        { Fl_Check_Button* o = new Fl_Check_Button(715, 88, 150, 22, "Start with Windows");
+        { Fl_Check_Button* o = new Fl_Check_Button(490, 248, 15, 22, "Start with Windows");
           o->down_box(FL_DOWN_BOX);
         } // Fl_Check_Button* o
-        { Fl_Check_Button* o = new Fl_Check_Button(715, 128, 120, 22, "Minimize to tray");
+        { Fl_Check_Button* o = new Fl_Check_Button(490, 288, 15, 22, "Minimize to tray");
           o->down_box(FL_DOWN_BOX);
         } // Fl_Check_Button* o
-        { Fl_Check_Button* o = new Fl_Check_Button(715, 108, 140, 22, "Check for updates");
+        { Fl_Check_Button* o = new Fl_Check_Button(490, 268, 15, 22, "Check for updates");
           o->down_box(FL_DOWN_BOX);
         } // Fl_Check_Button* o
         { Fl_Box* o = new Fl_Box(15, 254, 255, 20, "Telemetry (anonymous usage statistics)");
@@ -996,36 +991,35 @@ ution.");
         { Fl_Check_Button* o = new Fl_Check_Button(15, 278, 255, 22, "Enable telemetry");
           o->down_box(FL_DOWN_BOX);
         } // Fl_Check_Button* o
-        { Fl_Check_Button* o = new Fl_Check_Button(15, 764, 420, 22, "Anonymize subjects (hash paths)");
+        { Fl_Check_Button* o = new Fl_Check_Button(10, 360, 235, 35, "Anonymize subjects (hash paths)");
           o->down_box(FL_DOWN_BOX);
         } // Fl_Check_Button* o
-        { new Fl_Button(15, 796, 160, 30, "Save settings");
+        { new Fl_Button(395, 430, 330, 45, "Save settings");
         } // Fl_Button* o
-        { new Fl_Button(191, 796, 200, 30, "Reset to defaults...");
+        { new Fl_Button(15, 430, 360, 45, "Reset to defaults...");
         } // Fl_Button* o
-        { Fl_Box* o = new Fl_Box(15, 840, 900, 40, "Configuration file: /home/sb3x/Code/SentinelXP/settings/settings.ini\nQuarant\
-ine:         /home/sb3x/Code/SentinelXP/quarantine\nLogs:               /home/\
-sb3x/Code/SentinelXP/logs/sentinel.log");
+        { Fl_Box* o = new Fl_Box(10, 305, 335, 40, "Configuration file: <settings.ini>\nQuarantine:         <quarantine folder>\n\
+Logs:               <sentinel.log>");
           o->box(FL_FLAT_BOX);
-          o->labelsize(11);
+          o->labelsize(15);
           o->align(FL_ALIGN_TOP_LEFT|FL_ALIGN_INSIDE);
         } // Fl_Box* o
         o->end();
       } // Fl_Scroll* o
       o->end();
     } // Fl_Group* o
-    { Fl_Group* o = new Fl_Group(0, 32, 980, 478);
+    { Fl_Group* o = new Fl_Group(0, 32, 725, 478);
       o->hide();
-      { Fl_Box* o = new Fl_Box(0, 41, 905, 14, "About SentinelXP");
+      { Fl_Box* o = new Fl_Box(0, 41, 725, 14, "About SentinelXP");
         o->box(FL_FLAT_BOX);
         o->labelsize(16);
         o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
       } // Fl_Box* o
-      { new Fl_Text_Display(0, 56, 970, 423);
+      { new Fl_Text_Display(0, 56, 725, 423);
       } // Fl_Text_Display* o
       o->end();
     } // Fl_Group* o
-    { Fl_Box* o = new Fl_Box(5, 481, 980, 24, "Ready");
+    { Fl_Box* o = new Fl_Box(5, 481, 720, 24, "Ready");
       o->box(FL_THIN_DOWN_BOX);
       o->align(FL_ALIGN_LEFT|FL_ALIGN_INSIDE);
     } // Fl_Box* o
